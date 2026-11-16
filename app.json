@@ -13,17 +13,24 @@
         "projectId": "ed026e6f-30bd-4937-a7e9-71869339ade2"
       }
     },
-"android": {
-  "package": "com.utpuebla.unilife",
-  "versionCode": 1,
-  "usesCleartextTraffic": true
-},
+    "android": {
+      "package": "com.utpuebla.unilife",
+      "versionCode": 1,
+      "usesCleartextTraffic": true
+    },
     "plugins": [
       "expo-image",
       "expo-router",
       "expo-splash-screen",
       "expo-web-browser",
       "expo-sqlite"
-    ]
+    ],
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/ed026e6f-30bd-4937-a7e9-71869339ade2"
+    },
+    "ios": {}
   }
 }
