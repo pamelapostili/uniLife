@@ -13,6 +13,7 @@ import {
   View,
 } from "react-native";
 import AppAlert, { type AppAlertType } from "../components/AppAlert";
+import { registrarFallo, reiniciarIntentos, segundosBloqueado } from "../lib/loginLimiter";
 import { signInWithProvider, type OAuthProvider } from "../lib/oauth";
 import { validarContrasena } from "../lib/password";
 import { supabase } from "../lib/supabase";
@@ -83,6 +84,15 @@ export default function LoginScreen() {
       return;
     }
 
+    const espera = await segundosBloqueado();
+    if (espera > 0) {
+      showError(
+        "Demasiados intentos",
+        `Por seguridad espera ${Math.ceil(espera / 60)} min antes de volver a intentar.`
+      );
+      return;
+    }
+
     setLoading(true);
     const { data, error } = isValidEmail(emailOrPhone)
       ? await supabase.auth.signInWithPassword({ email: emailOrPhone, password })
@@ -92,11 +102,18 @@ export default function LoginScreen() {
     setLoading(false);
 
     if (error) {
-      showError("No se pudo iniciar sesión", error.message);
+      const restantes = await registrarFallo();
+      showError(
+        "No se pudo iniciar sesión",
+        restantes > 0
+          ? `${error.message} Te quedan ${restantes} intento${restantes === 1 ? "" : "s"}.`
+          : "Demasiados intentos fallidos. Espera 2 minutos antes de volver a intentar."
+      );
       return;
     }
 
     if (data?.user) {
+      await reiniciarIntentos();
       await ensureProfile(data.user.id, data.user.user_metadata?.full_name);
       router.replace("/");
     }

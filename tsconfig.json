@@ -17,5 +17,8 @@
     "**/*.ts",
     "**/*.tsx",
     "**/*.d.ts"
+  ],
+  "exclude": [
+    "supabase/functions"
   ]
 }

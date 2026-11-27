@@ -1,0 +1,51 @@
+{
+  "id": "/",
+  "name": "UniLife — Red social universitaria",
+  "short_name": "UniLife",
+  "description": "Conecta con estudiantes de tu universidad: foros, chats, grupos por intereses, compañeros cercanos y tu horario de clases.",
+  "lang": "es-MX",
+  "dir": "ltr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#F4F5F0",
+  "theme_color": "#324F40",
+  "categories": ["social", "education", "lifestyle"],
+  "prefer_related_applications": false,
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    {
+      "name": "Chats",
+      "short_name": "Chats",
+      "description": "Abrir tus conversaciones",
+      "url": "/chats",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Foros",
+      "short_name": "Foros",
+      "description": "Ver las publicaciones de la comunidad",
+      "url": "/foros",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Cercanos",
+      "short_name": "Cercanos",
+      "description": "Estudiantes cerca de ti",
+      "url": "/cercanos",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Mi horario",
+      "short_name": "Horario",
+      "description": "Tus clases de hoy",
+      "url": "/horario",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}

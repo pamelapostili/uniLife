@@ -2,6 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import HorarioCard from "../components/HorarioCard";
 import { CATEGORIAS } from "../lib/categorias";
 import { fetchFollowingSet, follow, unfollow } from "../lib/follows";
 import { fetchRequestInfoBulk, RequestInfo, sendMessageRequest } from "../lib/messageRequests";
@@ -148,6 +149,8 @@ export default function Inicio() {
       <Text style={styles.title}>
         Hola {profile?.full_name ?? user.email?.split("@")[0] ?? ""}, ¿qué deseas hacer hoy?
       </Text>
+
+      <HorarioCard />
 
       <View style={styles.grid}>
         {CATEGORIAS.map((item) => {

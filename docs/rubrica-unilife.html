@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<title>Rúbrica UniLife</title>
+<style>
+  @page { size: letter landscape; margin: 11mm 12mm; }
+  * { box-sizing: border-box; }
+  body { font-family: Arial, Helvetica, sans-serif; color: #111; margin: 0; font-size: 10.5px; }
+  .page { page-break-after: always; zoom: 0.9; }
+  .page:last-child { page-break-after: auto; }
+  .top { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 3px solid #111; padding-bottom: 6px; }
+  .uni { font-size: 16px; font-weight: bold; }
+  .course { font-size: 12px; color: #333; margin-top: 2px; }
+  .fields { font-size: 12px; }
+  .fields span.line { display: inline-block; width: 120px; border-bottom: 1.5px solid #111; margin-left: 4px; }
+  .fields .group { margin-right: 22px; }
+  h1 { font-size: 19px; margin: 12px 0 2px; }
+  .lead { font-size: 11.5px; color: #333; margin: 0 0 10px; }
+  .members { display: flex; gap: 10px; margin-bottom: 9px; }
+  .member { flex: 1; border: 1px solid #999; padding: 5px 9px; height: 40px; }
+  .member small { color: #444; font-size: 10px; display: block; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { border: 1.5px solid #333; padding: 4px 6px; vertical-align: middle; }
+  th { background: #e6e6e6; font-size: 12px; }
+  th small { display: block; font-weight: normal; font-size: 10px; color: #333; }
+  td.crit { background: #f2f2f2; font-weight: bold; font-size: 11.5px; width: 13.5%; }
+  td.crit small { display: block; font-weight: normal; font-size: 10px; color: #333; margin-top: 2px; }
+  td.lvl { text-align: center; width: 20%; font-size: 10.5px; line-height: 1.25; }
+  td.pts { width: 6%; }
+  tr.total td { background: #f2f2f2; font-weight: bold; text-align: right; font-size: 12px; }
+  .foot { font-size: 11px; color: #333; margin-top: 6px; }
+
+  /* Lista de cotejo */
+  .legend { display: flex; gap: 18px; font-size: 11px; margin: 0 0 8px; }
+  .tag { display: inline-block; min-width: 72px; text-align: center; font-weight: bold; border-radius: 3px; padding: 1px 5px; font-size: 9.5px; }
+  .ok { background: #dff0d8; color: #2d5a1f; }
+  .add { background: #d9e8fb; color: #1b4079; }
+  .todo { background: #fbe3e4; color: #9b1c23; }
+  .na { background: #eee; color: #444; }
+  .cols { display: flex; gap: 12px; align-items: flex-start; }
+  .cols > div { flex: 1; }
+  table.chk th { font-size: 10.5px; padding: 3px 5px; }
+  table.chk td { font-size: 9.6px; padding: 2.5px 5px; border-width: 1px; line-height: 1.22; }
+  table.chk th { border-width: 1px; }
+  table.chk td.sec { background: #e6e6e6; font-weight: bold; font-size: 10px; }
+  table.chk td.st { width: 78px; text-align: center; }
+  table.chk td.ev { color: #444; width: 36%; }
+  code { font-family: Consolas, monospace; font-size: 9px; }
+  .summary { border: 1.5px solid #333; background: #f7f7f7; padding: 6px 9px; font-size: 10.5px; margin-top: 8px; }
+</style>
+</head>
+<body>
+
+<!-- ============================== PÁGINA 1: RÚBRICA ============================== -->
+<div class="page">
+  <div class="top">
+    <div>
+      <div class="uni">Universidad Tecnológica de Puebla</div>
+      <div class="course">Aplicaciones Web Progresivas · Mtra. Mather Xóchitl Mendoza Píscil</div>
+    </div>
+    <div class="fields"><span class="group">Grupo:<span class="line" style="width:60px"></span></span> Fecha:<span class="line"></span></div>
+  </div>
+
+  <h1>Rúbrica de la exposición final: UniLife — Red social universitaria</h1>
+  <p class="lead">Aplicación web progresiva para conectar estudiantes: foros, chats, grupos por intereses, compañeros cercanos y horario de clases. Marca el nivel alcanzado en cada criterio y anota los puntos obtenidos.</p>
+
+  <div class="members">
+    <div class="member"><small>Integrante</small></div>
+    <div class="member"><small>Integrante</small></div>
+    <div class="member"><small>Integrante</small></div>
+  </div>
+
+  <table>
+    <tr>
+      <th>Criterio</th>
+      <th>Excelente<small>100 % de los puntos</small></th>
+      <th>Bueno<small>80 %</small></th>
+      <th>Suficiente<small>60 %</small></th>
+      <th>Insuficiente<small>30 % o menos</small></th>
+      <th>Puntos</th>
+    </tr>
+    <tr>
+      <td class="crit">PWA funcionando en producción<small>15 pts</small></td>
+      <td class="lvl">La app está publicada en Railway con HTTPS, conectada a Supabase y se usa en vivo sin errores (registro, foros y chats).</td>
+      <td class="lvl">Funciona en línea con fallas menores que no detienen la demostración.</td>
+      <td class="lvl">Funciona solo en parte o se muestra desde el servidor local.</td>
+      <td class="lvl">No se puede mostrar funcionando.</td>
+      <td class="pts"></td>
+    </tr>
+    <tr>
+      <td class="crit">Instalación en celular y computadora<small>10 pts</small></td>
+      <td class="lvl">Se instala con el botón «Instalar UniLife», abre en ventana propia con su ícono y se muestra en el celular y en la computadora.</td>
+      <td class="lvl">Se instala, pero no se muestra en los dos dispositivos.</td>
+      <td class="lvl">Se explica cómo se instala, pero no se demuestra.</td>
+      <td class="lvl">No se instala ni se explica.</td>
+      <td class="pts"></td>
+    </tr>
+    <tr>
+      <td class="crit">Las 12 características de una PWA<small>20 pts</small></td>
+      <td class="lvl">Explica las 12 y demuestra cada una en la app (sin conexión, notificaciones, actualización, accesos directos, enlaces, etc.).</td>
+      <td class="lvl">Explica las 12 y demuestra al menos 8.</td>
+      <td class="lvl">Explica las 12, pero demuestra menos de 8.</td>
+      <td class="lvl">Explica menos de 12 o las confunde.</td>
+      <td class="pts"></td>
+    </tr>
+    <tr>
+      <td class="crit">Base de datos<small>10 pts</small></td>
+      <td class="lvl">Muestra las tablas de Supabase y sus relaciones (perfiles, foros, chats, mensajes, seguidores, horario); un cambio en la app se refleja en la base de datos y al revés, en tiempo real.</td>
+      <td class="lvl">Muestra las tablas y una operación reflejada en un solo sentido.</td>
+      <td class="lvl">Muestra las tablas, sin demostrar operaciones.</td>
+      <td class="lvl">No muestra la base de datos.</td>
+      <td class="pts"></td>
+    </tr>
+    <tr>
+      <td class="crit">Seguridad<small>10 pts</small></td>
+      <td class="lvl">Explica y muestra HTTPS, contraseñas cifradas y robustas, sesiones con token, políticas RLS por usuario, límite de intentos y solicitudes de mensaje.</td>
+      <td class="lvl">Explica la mayoría de las medidas y muestra al menos una.</td>
+      <td class="lvl">Menciona medidas de seguridad sin mostrarlas.</td>
+      <td class="lvl">No aborda la seguridad.</td>
+      <td class="pts"></td>
+    </tr>
+    <tr>
+      <td class="crit">Módulos innovadores<small>10 pts</small></td>
+      <td class="lvl">Demuestra usuarios cercanos en el mapa, escaneo de horario con IA, el asistente UniLife, chats en tiempo real con fotos y video, y grupos por intereses.</td>
+      <td class="lvl">Demuestra al menos cuatro módulos.</td>
+      <td class="lvl">Demuestra dos o tres módulos.</td>
+      <td class="lvl">Demuestra uno o ninguno.</td>
+      <td class="pts"></td>
+    </tr>
+    <tr>
+      <td class="crit">Documentación<small>10 pts</small></td>
+      <td class="lvl">Documento con índice funcional, evidencias en Inspeccionar (manifest, service worker, caché), base de datos, pruebas y referencias APA.</td>
+      <td class="lvl">Documento completo con detalles menores de formato.</td>
+      <td class="lvl">Documento incompleto o sin evidencias.</td>
+      <td class="lvl">No presenta documentación.</td>
+      <td class="pts"></td>
+    </tr>
+    <tr>
+      <td class="crit">Presentación y venta del producto<small>10 pts</small></td>
+      <td class="lvl">Plantea el problema, la propuesta de valor, costos y retorno, y por qué elegir UniLife; diapositivas claras y sin saturar.</td>
+      <td class="lvl">Plantea el problema y la propuesta con poca claridad en el valor.</td>
+      <td class="lvl">Se enfoca solo en lo técnico, sin vender el producto.</td>
+      <td class="lvl">No hay una presentación organizada.</td>
+      <td class="pts"></td>
+    </tr>
+    <tr>
+      <td class="crit">Dominio del tema y trabajo en equipo<small>5 pts</small></td>
+      <td class="lvl">Todos participan, respetan el tiempo y responden las preguntas con seguridad.</td>
+      <td class="lvl">Todos participan; dudas menores al responder.</td>
+      <td class="lvl">La participación es desigual o se excede el tiempo.</td>
+      <td class="lvl">Un solo integrante expone o no se responden preguntas.</td>
+      <td class="pts"></td>
+    </tr>
+    <tr class="total"><td colspan="5">Total (máximo 100 puntos)</td><td></td></tr>
+  </table>
+  <div class="foot">Calificación = total ÷ 10. Ejemplo: 92 puntos equivalen a 9.2.</div>
+</div>
+
+<!-- ============================== PÁGINA 2: LISTA DE COTEJO ============================== -->
+<div class="page">
+  <div class="top">
+    <div>
+      <div class="uni">Lista de cotejo: UniLife frente a la rúbrica</div>
+      <div class="course">Qué tenía la app, qué se le agregó para cumplir y qué falta preparar para la exposición</div>
+    </div>
+    <div class="fields">Revisión: 27/11/2026</div>
+  </div>
+  <div class="legend" style="margin-top:8px">
+    <span><span class="tag ok">Ya cumplía</span> la app ya lo tenía</span>
+    <span><span class="tag add">Agregado</span> se agregó para esta entrega</span>
+    <span><span class="tag todo">Falta</span> lo prepara el equipo</span>
+    <span><span class="tag na">No aplica</span> se explica por qué</span>
+  </div>
+
+  <div class="cols">
+    <div>
+      <table class="chk">
+        <tr><th>Elemento</th><th>Estado</th><th>Dónde se ve</th></tr>
+        <tr><td class="sec" colspan="3">1. PWA en producción (15 pts)</td></tr>
+        <tr><td>Despliegue en Railway con build web</td><td class="st"><span class="tag ok">Ya cumplía</span></td><td class="ev"><code>railway.json</code>, <code>Procfile</code></td></tr>
+        <tr><td>HTTPS</td><td class="st"><span class="tag ok">Ya cumplía</span></td><td class="ev">Certificado de Railway (candado)</td></tr>
+        <tr><td>Conectada a Supabase en vivo</td><td class="st"><span class="tag ok">Ya cumplía</span></td><td class="ev">Login, foros y chats con datos reales</td></tr>
+        <tr><td>Subir a Railway los cambios de la PWA</td><td class="st"><span class="tag todo">Falta</span></td><td class="ev">Hacer commit y push para que se publique</td></tr>
+
+        <tr><td class="sec" colspan="3">2. Instalación (10 pts)</td></tr>
+        <tr><td>Manifest con nombre, colores y accesos directos</td><td class="st"><span class="tag add">Agregado</span></td><td class="ev"><code>public/manifest.json</code></td></tr>
+        <tr><td>Íconos propios 192, 512, maskable y Apple</td><td class="st"><span class="tag add">Agregado</span></td><td class="ev"><code>public/icons/</code></td></tr>
+        <tr><td>Service worker registrado</td><td class="st"><span class="tag add">Agregado</span></td><td class="ev"><code>public/sw.js</code></td></tr>
+        <tr><td>Botón «Instalar UniLife» y guía para iPhone</td><td class="st"><span class="tag add">Agregado</span></td><td class="ev">Aviso inferior de la app</td></tr>
+        <tr><td>Abre en ventana propia, sin barra del navegador</td><td class="st"><span class="tag add">Agregado</span></td><td class="ev"><code>"display": "standalone"</code></td></tr>
+
+        <tr><td class="sec" colspan="3">3. Las 12 características (20 pts)</td></tr>
+        <tr><td>1. Progresiva: funciona en cualquier navegador</td><td class="st"><span class="tag ok">Ya cumplía</span></td><td class="ev">Chrome, Edge, Safari y Firefox</td></tr>
+        <tr><td>2. Adaptable a cualquier pantalla</td><td class="st"><span class="tag ok">Ya cumplía</span></td><td class="ev">Diseño responsivo (celular, tablet, PC)</td></tr>
+        <tr><td>3. Funciona sin conexión</td><td class="st"><span class="tag add">Agregado</span></td><td class="ev">Caché + <code>offline.html</code> + aviso «Sin conexión»</td></tr>
+        <tr><td>4. Se siente como app (app shell)</td><td class="st"><span class="tag ok">Ya cumplía</span></td><td class="ev">Barra de pestañas y encabezado fijos</td></tr>
+        <tr><td>5. Siempre actualizada</td><td class="st"><span class="tag add">Agregado</span></td><td class="ev">Aviso «Hay una nueva versión» → Actualizar</td></tr>
+        <tr><td>6. Segura (HTTPS)</td><td class="st"><span class="tag ok">Ya cumplía</span></td><td class="ev">Railway + encabezados de seguridad</td></tr>
+        <tr><td>7. Descubrible por buscadores</td><td class="st"><span class="tag add">Agregado</span></td><td class="ev">Manifest, meta descripción, Open Graph</td></tr>
+        <tr><td>8. Reactivable con notificaciones</td><td class="st"><span class="tag add">Agregado</span></td><td class="ev">Avisos de mensajes y solicitudes nuevas</td></tr>
+        <tr><td>9. Instalable</td><td class="st"><span class="tag add">Agregado</span></td><td class="ev">Edge/Chrome: 0 errores de instalación</td></tr>
+        <tr><td>10. Enlazable: cada pantalla tiene su URL</td><td class="st"><span class="tag ok">Ya cumplía</span></td><td class="ev"><code>/chats</code>, <code>/foros</code>, <code>/usuario/…</code></td></tr>
+        <tr><td>11. Rápida: código e imágenes en caché</td><td class="st"><span class="tag add">Agregado</span></td><td class="ev">DevTools → Application → Cache Storage</td></tr>
+        <tr><td>12. Usa funciones del dispositivo</td><td class="st"><span class="tag ok">Ya cumplía</span></td><td class="ev">Cámara, galería y ubicación</td></tr>
+      </table>
+    </div>
+
+    <div>
+      <table class="chk">
+        <tr><th>Elemento</th><th>Estado</th><th>Dónde se ve</th></tr>
+        <tr><td class="sec" colspan="3">4. Base de datos (10 pts)</td></tr>
+        <tr><td>10 tablas en PostgreSQL (Supabase)</td><td class="st"><span class="tag ok">Ya cumplía</span></td><td class="ev">profiles, foros, respuestas, likes_foros, chats, chat_participants, messages, message_requests, follows, horario_clases</td></tr>
+        <tr><td>Relaciones con llaves foráneas</td><td class="st"><span class="tag ok">Ya cumplía</span></td><td class="ev">Supabase → Database → Schema Visualizer</td></tr>
+        <tr><td>Cambios en tiempo real (app ↔ BD)</td><td class="st"><span class="tag ok">Ya cumplía</span></td><td class="ev">Supabase Realtime en chats y solicitudes</td></tr>
+        <tr><td>Archivos: avatares y multimedia de chat</td><td class="st"><span class="tag ok">Ya cumplía</span></td><td class="ev">Storage: <code>avatars</code>, <code>chat-media</code></td></tr>
+
+        <tr><td class="sec" colspan="3">5. Seguridad (10 pts)</td></tr>
+        <tr><td>Contraseñas cifradas</td><td class="st"><span class="tag ok">Ya cumplía</span></td><td class="ev">Supabase Auth (bcrypt)</td></tr>
+        <tr><td>Contraseña robusta obligatoria</td><td class="st"><span class="tag ok">Ya cumplía</span></td><td class="ev"><code>src/lib/password.ts</code></td></tr>
+        <tr><td>Sesiones con token que se renueva</td><td class="st"><span class="tag ok">Ya cumplía</span></td><td class="ev">JWT de Supabase</td></tr>
+        <tr><td>Políticas RLS: cada usuario solo ve y edita lo suyo</td><td class="st"><span class="tag ok">Ya cumplía</span></td><td class="ev"><code>sql/*.sql</code></td></tr>
+        <tr><td>Inicio de sesión con Google</td><td class="st"><span class="tag ok">Ya cumplía</span></td><td class="ev">OAuth en la pantalla de login</td></tr>
+        <tr><td>Límite de intentos (5 fallos = 2 min de espera)</td><td class="st"><span class="tag add">Agregado</span></td><td class="ev"><code>src/lib/loginLimiter.ts</code></td></tr>
+        <tr><td>Encabezados de seguridad (HSTS, anti-iframe, nosniff)</td><td class="st"><span class="tag add">Agregado</span></td><td class="ev"><code>public/serve.json</code></td></tr>
+        <tr><td>Clave de IA guardada en el servidor</td><td class="st"><span class="tag ok">Ya cumplía</span></td><td class="ev">Secretos de Edge Functions</td></tr>
+        <tr><td>Protección CSRF</td><td class="st"><span class="tag na">No aplica</span></td><td class="ev">La sesión viaja como token, no en cookies</td></tr>
+        <tr><td>Roles: solo el autor edita o borra su foro</td><td class="st"><span class="tag ok">Ya cumplía</span></td><td class="ev"><code>sql/restrict_foros_owner.sql</code></td></tr>
+
+        <tr><td class="sec" colspan="3">6. Módulos innovadores (10 pts)</td></tr>
+        <tr><td>Usuarios cercanos en mapa</td><td class="st"><span class="tag ok">Ya cumplía</span></td><td class="ev">Pestaña Cercanos</td></tr>
+        <tr><td>Chats en tiempo real con fotos y video</td><td class="st"><span class="tag ok">Ya cumplía</span></td><td class="ev">Pestaña Chats</td></tr>
+        <tr><td>Grupos por intereses y solicitudes de mensaje</td><td class="st"><span class="tag ok">Ya cumplía</span></td><td class="ev">Inicio → categorías; Notificaciones</td></tr>
+        <tr><td>Escaneo de horario y asistente con IA</td><td class="st"><span class="tag todo">Falta</span></td><td class="ev">En progreso: terminar y probar antes de exponer</td></tr>
+
+        <tr><td class="sec" colspan="3">7–9. Documentación, presentación y equipo</td></tr>
+        <tr><td>Documento técnico con índice y referencias APA</td><td class="st"><span class="tag add">Agregado</span></td><td class="ev"><code>docs/documentacion-tecnica.md</code></td></tr>
+        <tr><td>Capturas de evidencias (Inspeccionar, BD, pruebas)</td><td class="st"><span class="tag todo">Falta</span></td><td class="ev">Pegarlas en el documento</td></tr>
+        <tr><td>Costos y retorno del proyecto</td><td class="st"><span class="tag ok">Ya cumplía</span></td><td class="ev"><code>uniLife_Finanzas.xlsx</code></td></tr>
+        <tr><td>Diapositivas de venta del producto</td><td class="st"><span class="tag todo">Falta</span></td><td class="ev">Problema → propuesta → demo → costos</td></tr>
+        <tr><td>Ensayo con tiempo y reparto de temas</td><td class="st"><span class="tag todo">Falta</span></td><td class="ev">Cada integrante domina una parte</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="summary"><b>Resumen:</b> la app ya cubría la base de datos, la mayor parte de la seguridad y los módulos principales. Para que sea una PWA completa se agregaron el manifest, los íconos, el service worker con modo sin conexión, el botón de instalar, el aviso de actualización, las notificaciones, el límite de intentos y los encabezados de seguridad. Falta publicarlo en Railway, terminar los módulos de IA, agregar capturas al documento y preparar las diapositivas.</div>
+</div>
+</body>
+</html>
