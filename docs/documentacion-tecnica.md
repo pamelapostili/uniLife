@@ -73,7 +73,8 @@ Navegador / app instalada
 | Chats | Mensajes en tiempo real (editar y borrar), con fotos y video | `chats.tsx`, `chat/[id].tsx` |
 | Solicitudes | Un desconocido debe pedir permiso antes de escribirte | `notificaciones.tsx` |
 | Cercanos | Mapa y lista de estudiantes cerca de ti | `cercanos.tsx` |
-| Horario | Clases por día; escaneo con IA (en progreso) | `horario.tsx` |
+| Horario | Clases por día; escaneo de una foto o captura del horario con IA | `horario.tsx` |
+| Asistente IA | Consejo del día según tus intereses, por qué conectar con cada persona sugerida e ideas para iniciar un chat | `index.tsx`, `chat/[id].tsx`, `lib/ia.ts` |
 
 ## 6. La app como PWA: las 12 características
 
@@ -166,8 +167,23 @@ PostgreSQL en Supabase con 10 tablas y 2 buckets de archivos.
 | 9 | Notificación con la app minimizada | Aparece una notificación del sistema | ☐ Por probar |
 | 10 | Usuario A intenta editar el foro de B | La base de datos lo impide (RLS) | ☐ Por probar |
 | 11 | Instalación en PC | Ícono en la pantalla de inicio o en el menú; abre en ventana propia | ☐ Por probar |
+| 12 | Escanear una foto de horario | Las clases aparecen con materia, día y hora para revisarlas antes de guardar | ✅ Correcto: 10 de 10 clases, receso ignorado (02/12/2026) |
+| 13 | Consejo del día en Inicio | Aparece un consejo relacionado con tus intereses | ✅ Correcto, con razones para conectar en cada persona (02/12/2026) |
+| 14 | Chat nuevo → «Ideas para romper el hielo» | Aparecen 3 mensajes; al tocar uno se copia a la caja de texto | ☐ Por probar |
 
 > Agrega una captura de cada prueba como evidencia.
+
+**Capturas de la IA en la app**
+
+| Inicio: consejo del día | Inicio: por qué conectar |
+|---|---|
+| ![Consejo del día con IA](capturas/02-inicio-consejo-ia.png) | ![Razones para conectar](capturas/03-inicio-razones-ia.png) |
+
+| Horario: la IA lee la foto | Horario: revisión antes de guardar |
+|---|---|
+| ![Escaneando horario](capturas/05-horario-escaneando.png) | ![Revisión del horario escaneado](capturas/06-horario-revision-ia.png) |
+
+![Pantalla de inicio de sesión](capturas/01-login.png)
 
 ## 10. Instalación y despliegue
 
@@ -186,6 +202,19 @@ npx serve -s dist -l 5055
 ```
 
 Después abre `http://localhost:5055` en Chrome o Edge. Todo lo que está en `public/` (manifest, sw.js, íconos, serve.json) se copia automáticamente a `dist`.
+
+**Funciones de IA (Supabase Edge Functions)**
+
+1. Saca una clave gratis de Gemini en https://aistudio.google.com → *Get API key*.
+2. Publica las funciones y guarda la clave:
+
+```bash
+npx supabase login
+npx supabase link --project-ref xyyhianihpeutfvuuwfr
+npx supabase functions deploy escanear-horario
+npx supabase functions deploy ia-unilife
+npx supabase secrets set GEMINI_API_KEY=tu_clave
+```
 
 **Publicar una versión nueva**
 

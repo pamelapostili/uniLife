@@ -18,6 +18,7 @@ import {
   uploadChatAttachment,
   type PickedAttachment,
 } from "../../lib/chatMedia";
+import { rompehielos } from "../../lib/ia";
 import { supabase } from "../../lib/supabase";
 import { useUser } from "../../lib/user-context";
 
@@ -29,7 +30,7 @@ const isWeb = Platform.OS === "web";
 type Viewer = { type: "image" | "video"; url: string; path: string; name: string } | null;
 
 export default function ChatThread() {
-  const { user, loading } = useUser();
+  const { user, profile: myProfile, loading } = useUser();
   const params = useLocalSearchParams();
   const router = useRouter();
   const chatId = params.id as string | undefined;
@@ -39,6 +40,10 @@ export default function ChatThread() {
   const [otherId, setOtherId] = useState<string | null>(null);
   const [otherName, setOtherName] = useState("Chat");
   const [otherAvatar, setOtherAvatar] = useState<string | null>(null);
+  const [otherInfo, setOtherInfo] = useState<{ intereses: string[]; bio: string | null }>({ intereses: [], bio: null });
+  const [ideas, setIdeas] = useState<string[]>([]);
+  const [cargandoIdeas, setCargandoIdeas] = useState(false);
+  const [errorIdeas, setErrorIdeas] = useState<string | null>(null);
   const [mediaUrls, setMediaUrls] = useState<Record<string, string>>({});
   const [attachMenuVisible, setAttachMenuVisible] = useState(false);
   const [uploadingCount, setUploadingCount] = useState(0);
@@ -74,12 +79,13 @@ export default function ChatThread() {
 
         const { data: profile } = await supabase
           .from("profiles")
-          .select("full_name, avatar_url")
+          .select("full_name, avatar_url, bio, interests")
           .eq("id", otherRow.user_id)
           .maybeSingle();
 
         const name = profile?.full_name ?? "Usuario";
         setOtherName(name);
+        setOtherInfo({ intereses: profile?.interests ?? [], bio: profile?.bio ?? null });
         setOtherAvatar(
           profile?.avatar_url || `https://api.dicebear.com/6.x/initials/svg?seed=${encodeURIComponent(name)}`
         );
@@ -168,6 +174,24 @@ export default function ChatThread() {
       .from("chats")
       .update({ last_message: lastMessage, updated_at: new Date().toISOString() })
       .eq("id", chatId);
+  }
+
+
+  async function pedirIdeas() {
+    setCargandoIdeas(true);
+    setErrorIdeas(null);
+    try {
+      const nuevas = await rompehielos(
+        { nombre: myProfile?.full_name ?? "Yo", intereses: myProfile?.interests ?? [], bio: myProfile?.bio },
+        { nombre: otherName, intereses: otherInfo.intereses, bio: otherInfo.bio }
+      );
+      if (!nuevas.length) throw new Error("La IA no regresó ideas. Intenta de nuevo.");
+      setIdeas(nuevas);
+    } catch (e: any) {
+      setErrorIdeas(e?.message ?? "La IA no está disponible.");
+    } finally {
+      setCargandoIdeas(false);
+    }
   }
 
   async function sendMessage() {
@@ -518,6 +542,39 @@ export default function ChatThread() {
         data={messages}
         keyExtractor={(i) => i.id}
         contentContainerStyle={{ paddingBottom: 10 }}
+        ListEmptyComponent={
+          !fetching && otherId ? (
+            <View style={styles.ideasBox}>
+              <Text style={styles.ideasTitle}>Aún no hay mensajes con {otherName}</Text>
+              {ideas.length === 0 ? (
+                <TouchableOpacity style={styles.ideasBtn} onPress={pedirIdeas} disabled={cargandoIdeas}>
+                  {cargandoIdeas ? (
+                    <ActivityIndicator size="small" color="#fff" />
+                  ) : (
+                    <Ionicons name="sparkles" size={16} color="#fff" />
+                  )}
+                  <Text style={styles.ideasBtnText}>
+                    {cargandoIdeas ? "Pensando ideas..." : "Ideas para romper el hielo con IA"}
+                  </Text>
+                </TouchableOpacity>
+              ) : (
+                <>
+                  <Text style={styles.ideasHint}>Toca una idea para usarla y edítala si quieres:</Text>
+                  {ideas.map((idea) => (
+                    <TouchableOpacity key={idea} style={styles.ideaChip} onPress={() => setText(idea)}>
+                      <Text style={styles.ideaText}>{idea}</Text>
+                    </TouchableOpacity>
+                  ))}
+                  <TouchableOpacity onPress={pedirIdeas} disabled={cargandoIdeas} style={styles.ideasOtra}>
+                    <Ionicons name="refresh" size={14} color="#324F40" />
+                    <Text style={styles.ideasOtraText}>{cargandoIdeas ? "Pensando..." : "Otras ideas"}</Text>
+                  </TouchableOpacity>
+                </>
+              )}
+              {errorIdeas ? <Text style={styles.ideasError}>{errorIdeas}</Text> : null}
+            </View>
+          ) : null
+        }
         onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })}
         ListFooterComponent={
           uploadingCount > 0 ? (
@@ -807,6 +864,16 @@ const styles = StyleSheet.create({
   fileIconOther: { backgroundColor: '#324F40' },
   fileName: { color: '#fff', fontWeight: '700' },
   fileMeta: { color: '#ddd', fontSize: 11, marginTop: 2 },
+  ideasBox: { alignItems: 'center', paddingHorizontal: 20, paddingTop: 40, gap: 10 },
+  ideasTitle: { color: '#64748b', fontSize: 14, textAlign: 'center' },
+  ideasBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#324F40', paddingHorizontal: 16, paddingVertical: 10, borderRadius: 999 },
+  ideasBtnText: { color: '#fff', fontWeight: '700', fontSize: 14 },
+  ideasHint: { color: '#64748b', fontSize: 13 },
+  ideaChip: { alignSelf: 'stretch', backgroundColor: '#fff', borderWidth: 1, borderColor: '#dfe5dc', borderRadius: 14, padding: 12 },
+  ideaText: { color: '#1e293b', fontSize: 14, lineHeight: 20 },
+  ideasOtra: { flexDirection: 'row', alignItems: 'center', gap: 6, padding: 6 },
+  ideasOtraText: { color: '#324F40', fontWeight: '600', fontSize: 13 },
+  ideasError: { color: '#b91c1c', fontSize: 13, textAlign: 'center' },
   inputRow: { flexDirection: 'row', alignItems: 'center', padding: 8, borderTopWidth: 1, borderColor: '#e5e7eb', backgroundColor: '#fff' },
   attachBtn: {
     width: 40,

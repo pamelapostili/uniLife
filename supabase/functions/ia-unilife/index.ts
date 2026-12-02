@@ -6,7 +6,8 @@
 // Requiere el secreto GEMINI_API_KEY en Supabase (Edge Functions → Secrets).
 // Clave gratis en https://aistudio.google.com → Get API key
 
-const MODEL = Deno.env.get("GEMINI_MODEL_TEXTO") ?? "gemini-3.5-flash-lite";
+// Si un modelo está saturado (429/5xx) se intenta con el siguiente.
+const MODELOS = [Deno.env.get("GEMINI_MODEL_TEXTO") ?? "gemini-3.5-flash-lite", "gemini-flash-lite-latest", "gemini-2.5-flash-lite"];
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -21,15 +22,7 @@ Nunca inventes datos sobre las personas: usa solo lo que se te da (nombre, inter
 type Persona = { id?: string; nombre: string; intereses: string[]; bio?: string | null };
 
 async function gemini(prompt: string, schema: Record<string, unknown>) {
-  const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`,
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": Deno.env.get("GEMINI_API_KEY") ?? "",
-      },
-      body: JSON.stringify({
+  const peticion = JSON.stringify({
         systemInstruction: { parts: [{ text: ESTILO }] },
         contents: [{ role: "user", parts: [{ text: prompt }] }],
         generationConfig: {
@@ -37,9 +30,18 @@ async function gemini(prompt: string, schema: Record<string, unknown>) {
           responseJsonSchema: schema,
           temperature: 0.9,
         },
-      }),
-    }
-  );
+      });
+
+  let res!: Response;
+  for (const modelo of MODELOS) {
+    res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": Deno.env.get("GEMINI_API_KEY") ?? "" },
+      body: peticion,
+    });
+    if (res.ok || !(res.status === 429 || res.status >= 500)) break;
+    console.warn(`Gemini ${modelo} respondió ${res.status}; probando el siguiente modelo`);
+  }
 
   if (!res.ok) {
     const detalle = await res.text();

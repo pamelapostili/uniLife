@@ -3,8 +3,10 @@ import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import HorarioCard from "../components/HorarioCard";
+import TipIACard from "../components/TipIACard";
 import { CATEGORIAS } from "../lib/categorias";
 import { fetchFollowingSet, follow, unfollow } from "../lib/follows";
+import { razonesDeConexion } from "../lib/ia";
 import { fetchRequestInfoBulk, RequestInfo, sendMessageRequest } from "../lib/messageRequests";
 import { supabase } from "../lib/supabase";
 import { useUser } from "../lib/user-context";
@@ -26,6 +28,7 @@ export default function Inicio() {
   const [requestInfoMap, setRequestInfoMap] = useState<Record<string, RequestInfo>>({});
   const [followingSet, setFollowingSet] = useState<Set<string>>(new Set());
   const [pendingAction, setPendingAction] = useState<string | null>(null);
+  const [razones, setRazones] = useState<Record<string, string>>({});
 
   useEffect(() => {
     if (!loading && !user) {
@@ -59,6 +62,14 @@ export default function Inicio() {
           .slice(0, 8);
 
         setRecommended(ranked);
+
+        // La IA explica por qué conectar con cada persona. Si falla, simplemente no se muestra.
+        razonesDeConexion(
+          { nombre: profile?.full_name ?? "Yo", intereses: profile?.interests ?? [], bio: profile?.bio },
+          ranked.map((p) => ({ id: p.id, nombre: p.full_name ?? "Usuario", intereses: p.interests ?? [], bio: p.bio }))
+        )
+          .then(setRazones)
+          .catch(() => setRazones({}));
 
         const ids = ranked.map((p) => p.id);
         const [reqMap, followSet] = await Promise.all([
@@ -151,6 +162,8 @@ export default function Inicio() {
       </Text>
 
       <HorarioCard />
+
+      <TipIACard userId={user.id} intereses={profile?.interests ?? []} />
 
       <View style={styles.grid}>
         {CATEGORIAS.map((item) => {
@@ -246,6 +259,13 @@ export default function Inicio() {
                   </View>
                 </View>
               </Pressable>
+
+              {razones[person.id] ? (
+                <View style={styles.razon}>
+                  <Ionicons name="sparkles" size={14} color="#324F40" />
+                  <Text style={styles.razonText}>{razones[person.id]}</Text>
+                </View>
+              ) : null}
 
               <View style={styles.quickActions}>
                 <TouchableOpacity
@@ -460,6 +480,24 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     marginRight: 8,
     marginBottom: 8,
+  },
+
+  razon: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 8,
+    marginHorizontal: 12,
+    marginTop: 12,
+    padding: 10,
+    borderRadius: 12,
+    backgroundColor: "#eef3ec",
+  },
+
+  razonText: {
+    flex: 1,
+    color: "#324F40",
+    fontSize: 13,
+    lineHeight: 18,
   },
 
   quickActions: {

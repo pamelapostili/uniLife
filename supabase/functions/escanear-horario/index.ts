@@ -1,9 +1,12 @@
 // Edge Function: recibe la foto/captura de un horario escolar y regresa las clases
-// en JSON usando la API de Claude (visión + salida estructurada).
+// en JSON usando Google Gemini (visión + salida estructurada, nivel gratuito).
 //
-// Requiere el secreto ANTHROPIC_API_KEY en Supabase:
-//   Dashboard → Edge Functions → Secrets → ANTHROPIC_API_KEY
-import Anthropic from "npm:@anthropic-ai/sdk@^1.6.0";
+// Requiere el secreto GEMINI_API_KEY en Supabase (Edge Functions → Secrets).
+// Clave gratis en https://aistudio.google.com → Get API key
+// Opcional: GEMINI_MODEL_IMAGEN para cambiar el modelo principal.
+
+// Si un modelo está saturado (429/5xx) se intenta con el siguiente.
+const MODELOS = [Deno.env.get("GEMINI_MODEL_IMAGEN") ?? "gemini-3.5-flash", "gemini-flash-latest", "gemini-2.5-flash"];
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -11,8 +14,9 @@ const corsHeaders = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
-const MEDIA_TYPES = ["image/jpeg", "image/png", "image/gif", "image/webp"] as const;
-type MediaType = (typeof MEDIA_TYPES)[number];
+const MEDIA_TYPES = ["image/jpeg", "image/png", "image/gif", "image/webp"];
+// ~4 MB de imagen en base64; la app ya reduce la foto antes de enviarla.
+const MAX_BASE64 = 5_500_000;
 
 const SCHEMA = {
   type: "object",
@@ -36,19 +40,18 @@ const SCHEMA = {
           salon: { type: "string", description: "Salón, aula, edificio o laboratorio. Vacío si no aparece." },
           dia: {
             type: "integer",
-            enum: [1, 2, 3, 4, 5, 6, 7],
+            minimum: 1,
+            maximum: 7,
             description: "1 = lunes, 2 = martes, ... 6 = sábado, 7 = domingo.",
           },
           hora_inicio: { type: "string", description: "Formato 24 h HH:MM, por ejemplo 07:00 o 14:30." },
           hora_fin: { type: "string", description: "Formato 24 h HH:MM." },
         },
         required: ["materia", "profesor", "salon", "dia", "hora_inicio", "hora_fin"],
-        additionalProperties: false,
       },
     },
   },
   required: ["es_horario", "aviso", "clases"],
-  additionalProperties: false,
 };
 
 const SYSTEM_PROMPT = `Extraes horarios escolares de imágenes para una app de estudiantes universitarios en México.
@@ -61,7 +64,8 @@ Reglas:
 - Si solo aparece la hora de inicio, calcula la de fin con la duración de los demás bloques del horario.
 - Escribe los nombres de materias como aparecen, corrigiendo solo MAYÚSCULAS sostenidas a formato de título.
 - No inventes profesores ni salones: deja el campo vacío si no aparecen.
-- Ignora recesos, horas libres y celdas vacías.`;
+- Ignora recesos, horas libres y celdas vacías.
+- Si la imagen no es un horario, regresa es_horario = false, clases vacío y explica en aviso.`;
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -80,57 +84,69 @@ Deno.serve(async (req) => {
     if (typeof image !== "string" || !image) {
       return json({ error: "Falta la imagen del horario." }, 400);
     }
-    const type: MediaType = MEDIA_TYPES.includes(mediaType) ? mediaType : "image/jpeg";
-
-    const client = new Anthropic({ apiKey: Deno.env.get("ANTHROPIC_API_KEY") });
-
-    const response = await client.beta.messages.create({
-      model: "claude-opus-5-5",
-      max_tokens: 16000,
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
-      system: SYSTEM_PROMPT,
-      output_config: {
-        effort: "medium",
-        format: { type: "json_schema", schema: SCHEMA },
-      },
-      messages: [
-        {
-          role: "user",
-          content: [
-            { type: "image", source: { type: "base64", media_type: type, data: image } },
-            { type: "text", text: "Extrae todas las clases de este horario." },
-          ],
-        },
-      ],
-    } as any);
-
-    if (response.stop_reason === "refusal") {
-      return json({ error: "La IA no pudo procesar esta imagen. Intenta con otra foto." }, 422);
+    if (image.length > MAX_BASE64) {
+      return json({ error: "La imagen es demasiado grande. Intenta con una captura más pequeña." }, 400);
     }
+    const type = MEDIA_TYPES.includes(mediaType) ? mediaType : "image/jpeg";
 
-    const textBlock = response.content.find((b: any) => b.type === "text") as any;
-    if (!textBlock?.text) {
-      return json({ error: "La IA no regresó un horario. Intenta con una foto más clara." }, 502);
-    }
-
-    return json(JSON.parse(textBlock.text));
-  } catch (error) {
-    if (error instanceof Anthropic.AuthenticationError) {
-      console.error("ANTHROPIC_API_KEY inválida o faltante");
+    const apiKey = Deno.env.get("GEMINI_API_KEY");
+    if (!apiKey) {
+      console.error("Falta el secreto GEMINI_API_KEY");
       return json({ error: "El servicio de IA no está configurado." }, 500);
     }
-    if (error instanceof Anthropic.RateLimitError) {
-      return json({ error: "Demasiadas solicitudes. Intenta de nuevo en un momento." }, 429);
+
+    const peticion = JSON.stringify({
+          systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+          contents: [
+            {
+              role: "user",
+              parts: [
+                { inlineData: { mimeType: type, data: image } },
+                { text: "Extrae todas las clases de este horario." },
+              ],
+            },
+          ],
+          generationConfig: {
+            responseMimeType: "application/json",
+            responseJsonSchema: SCHEMA,
+            temperature: 0.1,
+          },
+        });
+
+    let res!: Response;
+    for (const modelo of MODELOS) {
+      res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+        body: peticion,
+      });
+      if (res.ok || !(res.status === 429 || res.status >= 500)) break;
+      console.warn(`Gemini ${modelo} respondió ${res.status}; probando el siguiente modelo`);
     }
-    if (error instanceof Anthropic.BadRequestError) {
-      console.error("Bad request:", error.message);
-      return json({ error: "La imagen no es válida o es demasiado grande." }, 400);
-    }
-    if (error instanceof Anthropic.APIError) {
-      console.error(`API error ${error.status}:`, error.message);
+
+    if (!res.ok) {
+      console.error(`Gemini ${res.status}:`, await res.text());
+      if (res.status === 429) return json({ error: "Demasiadas solicitudes. Intenta de nuevo en un momento." }, 429);
+      if (res.status === 400) return json({ error: "La imagen no es válida. Intenta con otra foto." }, 400);
+      if (res.status === 403) return json({ error: "El servicio de IA no está configurado." }, 500);
       return json({ error: "El servicio de IA falló. Intenta de nuevo." }, 502);
     }
+
+    const data = await res.json();
+    const texto = (data.candidates?.[0]?.content?.parts ?? [])
+      .map((p: { text?: string }) => p.text ?? "")
+      .join("");
+
+    if (!texto) {
+      const bloqueado = data.promptFeedback?.blockReason || data.candidates?.[0]?.finishReason === "SAFETY";
+      return json(
+        { error: bloqueado ? "La IA no pudo procesar esta imagen. Intenta con otra foto." : "La IA no regresó un horario. Intenta con una foto más clara." },
+        bloqueado ? 422 : 502
+      );
+    }
+
+    return json(JSON.parse(texto));
+  } catch (error) {
     console.error(error);
     return json({ error: "Error inesperado al leer el horario." }, 500);
   }
