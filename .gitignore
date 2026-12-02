@@ -42,3 +42,6 @@ example
 # generated native folders
 /ios
 /android
+
+# Supabase CLI (archivos temporales locales)
+supabase/.temp/
