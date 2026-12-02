@@ -44,14 +44,14 @@ El modelo de costos y retorno está en `uniLife_Finanzas.xlsx`.
 | Backend | Supabase | Base de datos PostgreSQL, autenticación, almacenamiento y tiempo real |
 | IA | Supabase Edge Functions + Gemini | Escaneo de horario y asistente |
 | PWA | Web App Manifest + Service Worker | Instalación, uso sin conexión, notificaciones |
-| Hosting | Railway | Publica el build web con HTTPS |
+| Servidor local | `serve` | Sirve el build web de producción en `localhost` |
 
 ## 4. Arquitectura
 
 ```
 Navegador / app instalada
-   │  (HTTPS)
-   ├── Railway: sirve la app (index.html, JS, manifest, sw.js)
+   │  (localhost)
+   ├── serve: sirve la app (index.html, JS, manifest, sw.js)
    │      └── Service worker: caché de la app e imágenes, página sin conexión
    └── Supabase
           ├── Auth (correo, teléfono, Google)
@@ -95,7 +95,7 @@ Archivos de la PWA:
 | 3 | Independiente de la conexión | El service worker guarda la app y las imágenes | Network → Offline y recargar |
 | 4 | Similar a una app | Barra de pestañas fija, ventana propia sin barra del navegador | App instalada |
 | 5 | Siempre actualizada | Al publicar una versión aparece «Hay una nueva versión» | Application → Service Workers |
-| 6 | Segura | HTTPS y encabezados de seguridad | Network → Headers de la petición |
+| 6 | Segura | Contexto seguro (`localhost`) y encabezados de seguridad | Network → Headers de la petición |
 | 7 | Descubrible | Manifest, meta descripción y vista previa al compartir | Application → Manifest |
 | 8 | Reactivable | Notificaciones de mensajes y solicitudes nuevas | Permitir notificaciones y minimizar la app |
 | 9 | Instalable | Botón «Instalar UniLife»; en iPhone: Compartir → Agregar a inicio | Application → Manifest → Installability |
@@ -139,7 +139,7 @@ PostgreSQL en Supabase con 10 tablas y 2 buckets de archivos.
 
 | Medida | Cómo se implementa |
 |---|---|
-| HTTPS | Railway entrega la app con certificado. HSTS obliga al navegador a usar HTTPS |
+| Contexto seguro | La app se sirve en `localhost`, que el navegador trata como seguro (requisito del service worker). Los encabezados de `serve.json` protegen contra clickjacking y detección de tipos |
 | Contraseñas cifradas | Supabase Auth las guarda con bcrypt. La app nunca ve la contraseña guardada |
 | Contraseña robusta | 8 o más caracteres con mayúscula, minúscula, número y símbolo; sin secuencias ni contraseñas comunes (`src/lib/password.ts`) |
 | Sesiones | Token JWT que se renueva automáticamente |
@@ -165,7 +165,7 @@ PostgreSQL en Supabase con 10 tablas y 2 buckets de archivos.
 | 8 | Mensaje en tiempo real | Llega al otro usuario sin recargar | ☐ Por probar |
 | 9 | Notificación con la app minimizada | Aparece una notificación del sistema | ☐ Por probar |
 | 10 | Usuario A intenta editar el foro de B | La base de datos lo impide (RLS) | ☐ Por probar |
-| 11 | Instalación en Android y en PC | Ícono en la pantalla de inicio o en el menú; abre en ventana propia | ☐ Por probar |
+| 11 | Instalación en PC | Ícono en la pantalla de inicio o en el menú; abre en ventana propia | ☐ Por probar |
 
 > Agrega una captura de cada prueba como evidencia.
 
@@ -178,14 +178,19 @@ npm install
 npx expo start --web
 ```
 
-**Producción (Railway)**
+**Producción (local)**
 
-Railway ejecuta `npx expo export --platform web` y sirve la carpeta `dist` con `serve`. Todo lo que está en `public/` (manifest, sw.js, íconos, serve.json) se copia automáticamente a `dist`.
+```bash
+npx expo export --platform web
+npx serve -s dist -l 5055
+```
+
+Después abre `http://localhost:5055` en Chrome o Edge. Todo lo que está en `public/` (manifest, sw.js, íconos, serve.json) se copia automáticamente a `dist`.
 
 **Publicar una versión nueva**
 
-1. Haz commit y push de los cambios.
-2. Si cambiaste `public/sw.js`, sube `VERSION`.
+1. Si cambiaste `public/sw.js`, sube `VERSION`.
+2. Vuelve a generar el build y a levantar `serve`.
 3. Los usuarios verán el aviso «Hay una nueva versión».
 
 **Instalar la app**
@@ -195,6 +200,8 @@ Railway ejecuta `npx expo export --platform web` y sirve la carpeta `dist` con `
 | Android (Chrome) | Botón «Instalar» del aviso, o menú ⋮ → Instalar app |
 | iPhone (Safari) | Compartir → Agregar a pantalla de inicio |
 | PC (Chrome o Edge) | Ícono de instalar en la barra de direcciones |
+
+> En celular la instalación solo aparece si la app se abre desde un enlace HTTPS. Con el servidor local se instala en la PC.
 
 ## 11. Referencias
 

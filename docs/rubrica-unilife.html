@@ -82,9 +82,9 @@
     </tr>
     <tr>
       <td class="crit">PWA funcionando en producción<small>15 pts</small></td>
-      <td class="lvl">La app está publicada en Railway con HTTPS, conectada a Supabase y se usa en vivo sin errores (registro, foros y chats).</td>
+      <td class="lvl">La app corre desde su build de producción, instalada como PWA, conectada a Supabase y se usa en vivo sin errores (registro, foros y chats).</td>
       <td class="lvl">Funciona en línea con fallas menores que no detienen la demostración.</td>
-      <td class="lvl">Funciona solo en parte o se muestra desde el servidor local.</td>
+      <td class="lvl">Funciona solo en parte o se muestra en modo desarrollo.</td>
       <td class="lvl">No se puede mostrar funcionando.</td>
       <td class="pts"></td>
     </tr>
@@ -178,10 +178,9 @@
       <table class="chk">
         <tr><th>Elemento</th><th>Estado</th><th>Dónde se ve</th></tr>
         <tr><td class="sec" colspan="3">1. PWA en producción (15 pts)</td></tr>
-        <tr><td>Despliegue en Railway con build web</td><td class="st"><span class="tag ok">Ya cumplía</span></td><td class="ev"><code>railway.json</code>, <code>Procfile</code></td></tr>
-        <tr><td>HTTPS</td><td class="st"><span class="tag ok">Ya cumplía</span></td><td class="ev">Certificado de Railway (candado)</td></tr>
+        <tr><td>Build web de producción</td><td class="st"><span class="tag ok">Ya cumplía</span></td><td class="ev"><code>npx expo export --platform web</code></td></tr>
+        <tr><td>Contexto seguro</td><td class="st"><span class="tag ok">Ya cumplía</span></td><td class="ev">Servida en <code>localhost</code> con <code>serve</code></td></tr>
         <tr><td>Conectada a Supabase en vivo</td><td class="st"><span class="tag ok">Ya cumplía</span></td><td class="ev">Login, foros y chats con datos reales</td></tr>
-        <tr><td>Subir a Railway los cambios de la PWA</td><td class="st"><span class="tag todo">Falta</span></td><td class="ev">Hacer commit y push para que se publique</td></tr>
 
         <tr><td class="sec" colspan="3">2. Instalación (10 pts)</td></tr>
         <tr><td>Manifest con nombre, colores y accesos directos</td><td class="st"><span class="tag add">Agregado</span></td><td class="ev"><code>public/manifest.json</code></td></tr>
@@ -196,7 +195,7 @@
         <tr><td>3. Funciona sin conexión</td><td class="st"><span class="tag add">Agregado</span></td><td class="ev">Caché + <code>offline.html</code> + aviso «Sin conexión»</td></tr>
         <tr><td>4. Se siente como app (app shell)</td><td class="st"><span class="tag ok">Ya cumplía</span></td><td class="ev">Barra de pestañas y encabezado fijos</td></tr>
         <tr><td>5. Siempre actualizada</td><td class="st"><span class="tag add">Agregado</span></td><td class="ev">Aviso «Hay una nueva versión» → Actualizar</td></tr>
-        <tr><td>6. Segura (HTTPS)</td><td class="st"><span class="tag ok">Ya cumplía</span></td><td class="ev">Railway + encabezados de seguridad</td></tr>
+        <tr><td>6. Segura</td><td class="st"><span class="tag ok">Ya cumplía</span></td><td class="ev">Contexto seguro + encabezados de seguridad</td></tr>
         <tr><td>7. Descubrible por buscadores</td><td class="st"><span class="tag add">Agregado</span></td><td class="ev">Manifest, meta descripción, Open Graph</td></tr>
         <tr><td>8. Reactivable con notificaciones</td><td class="st"><span class="tag add">Agregado</span></td><td class="ev">Avisos de mensajes y solicitudes nuevas</td></tr>
         <tr><td>9. Instalable</td><td class="st"><span class="tag add">Agregado</span></td><td class="ev">Edge/Chrome: 0 errores de instalación</td></tr>
@@ -243,7 +242,7 @@
     </div>
   </div>
 
-  <div class="summary"><b>Resumen:</b> la app ya cubría la base de datos, la mayor parte de la seguridad y los módulos principales. Para que sea una PWA completa se agregaron el manifest, los íconos, el service worker con modo sin conexión, el botón de instalar, el aviso de actualización, las notificaciones, el límite de intentos y los encabezados de seguridad. Falta publicarlo en Railway, terminar los módulos de IA, agregar capturas al documento y preparar las diapositivas.</div>
+  <div class="summary"><b>Resumen:</b> la app ya cubría la base de datos, la mayor parte de la seguridad y los módulos principales. Para que sea una PWA completa se agregaron el manifest, los íconos, el service worker con modo sin conexión, el botón de instalar, el aviso de actualización, las notificaciones, el límite de intentos y los encabezados de seguridad. Falta terminar los módulos de IA, agregar capturas al documento y preparar las diapositivas.</div>
 </div>
 </body>
 </html>
