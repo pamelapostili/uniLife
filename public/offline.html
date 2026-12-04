@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#324F40" />
+    <title>UniLife · Sin conexión</title>
+    <link rel="icon" href="/favicon.png" />
+    <style>
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #f4f5f0;
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        color: #1f2937;
+        padding: 24px;
+        box-sizing: border-box;
+      }
+      .card {
+        max-width: 360px;
+        text-align: center;
+      }
+      img {
+        width: 88px;
+        height: 88px;
+        border-radius: 22px;
+      }
+      h1 {
+        font-size: 22px;
+        margin: 20px 0 8px;
+        color: #324f40;
+      }
+      p {
+        margin: 0 0 24px;
+        line-height: 1.5;
+        color: #64748b;
+      }
+      button {
+        background: #324f40;
+        color: #fff;
+        border: 0;
+        border-radius: 12px;
+        padding: 12px 28px;
+        font-size: 16px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <img src="/icons/icon-192.png" alt="UniLife" />
+      <h1>Estás sin conexión</h1>
+      <p>Revisa tu internet. En cuanto vuelvas a estar en línea, UniLife cargará tus chats y foros.</p>
+      <button onclick="location.reload()">Reintentar</button>
+    </div>
+    <script>
+      window.addEventListener("online", () => location.reload());
+    </script>
+  </body>
+</html>

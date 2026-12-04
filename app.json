@@ -3,9 +3,6 @@
     "name": "UniLife",
     "slug": "unilife",
     "scheme": "unilife",
-    "version": "1.0.0",
-    "orientation": "portrait",
-    "userInterfaceStyle": "light",
     "extra": {
       "apiUrl": "http://192.168.1.100/unilife-api",
       "router": {},
@@ -23,8 +20,19 @@
       "expo-router",
       "expo-splash-screen",
       "expo-web-browser",
-      "expo-sqlite"
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "UniLife necesita acceso a tus fotos para tu foto de perfil y para enviar fotos y videos en los chats.",
+          "cameraPermission": "UniLife necesita acceso a la cámara para tomar fotos y videos y enviarlos en los chats.",
+          "microphonePermission": "UniLife necesita acceso al micrófono para grabar videos y enviarlos en los chats."
+        }
+      ],
+      "expo-video"
     ],
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
     "runtimeVersion": {
       "policy": "appVersion"
     },

@@ -7,6 +7,7 @@ import {
   Image,
   Modal,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -14,8 +15,10 @@ import {
   View
 } from "react-native";
 
-import { supabase } from "../../lib/supabase";
-import { useUser } from "../../lib/user-context";
+import { fetchRequestInfoBulk, RequestInfo, sendMessageRequest } from "../lib/messageRequests";
+import { INTERESES } from "../lib/intereses";
+import { supabase } from "../lib/supabase";
+import { useUser } from "../lib/user-context";
 
 const categorias = [
   "Todos",
@@ -33,6 +36,10 @@ export default function ForosScreen() {
   const [fetching, setFetching] = useState(true);
   const [busqueda, setBusqueda] = useState("");
   const [categoria, setCategoria] = useState("Todos");
+  const [interesesFiltro, setInteresesFiltro] = useState<string[]>([]);
+  const [authorInterests, setAuthorInterests] = useState<Record<string, string[]>>({});
+  const [requestInfoMap, setRequestInfoMap] = useState<Record<string, RequestInfo>>({});
+  const [mensajeBusy, setMensajeBusy] = useState<string | null>(null);
 
 const [foros, setForos] = useState<any[]>([]);
 
@@ -59,13 +66,28 @@ if (!loading && !user) {
 }
 
   if (user) {
-    console.log("Cargando Foros...");
+    console.log("Cargando foros...");
     cargarForos();
   }
 }, [loading, user]);
 
+// Tiempo real: cualquier publicación nueva, editada, borrada, con like o
+// respuesta nueva (que suma al contador) se refleja para todos sin recargar.
+useEffect(() => {
+  if (!user) return;
 
-const cargarForos = async () => {
+  const channel = supabase
+    .channel("foros-realtime")
+    .on("postgres_changes", { event: "*", schema: "public", table: "foros" }, () => cargarForos())
+    .subscribe();
+
+  return () => {
+    supabase.removeChannel(channel);
+  };
+}, [user]);
+
+
+  const cargarForos = async () => {
   setFetching(true);
 
   const { data, error } = await supabase
@@ -81,13 +103,97 @@ const cargarForos = async () => {
     setFetching(false);
     return;
   }
-setForos([]);
-setTimeout(() => {
-  setForos(data ?? []);
-}, 100);
 
-setFetching(false);
+  setForos(data ?? []);
+  setFetching(false);
+
+  const authorIds = Array.from(
+    new Set((data ?? []).map((f: any) => f.user_id).filter((id: any) => !!id))
+  ) as string[];
+
+  if (user && authorIds.length > 0) {
+    const [{ data: perfiles }, reqMap] = await Promise.all([
+      supabase.from("profiles").select("id, interests").in("id", authorIds),
+      fetchRequestInfoBulk(user.id, authorIds),
+    ]);
+
+    const interestsMap: Record<string, string[]> = {};
+    (perfiles ?? []).forEach((p: any) => {
+      interestsMap[p.id] = p.interests ?? [];
+    });
+    setAuthorInterests(interestsMap);
+    setRequestInfoMap(reqMap);
+  } else {
+    setAuthorInterests({});
+    setRequestInfoMap({});
+  }
 };
+
+// Mientras el modal de respuestas está abierto, las respuestas nuevas de
+// otros usuarios aparecen solas (sin tener que cerrar y volver a abrir).
+useEffect(() => {
+  if (!modalRespuestas || !foroSeleccionado) return;
+
+  const channel = supabase
+    .channel(`respuestas-${foroSeleccionado.id}`)
+    .on(
+      "postgres_changes",
+      { event: "INSERT", schema: "public", table: "respuestas", filter: `foro_id=eq.${foroSeleccionado.id}` },
+      (payload) => {
+        setRespuestas((prev) => [payload.new, ...prev]);
+      }
+    )
+    .subscribe();
+
+  return () => {
+    supabase.removeChannel(channel);
+  };
+}, [modalRespuestas, foroSeleccionado]);
+
+function toggleInteresFiltro(interes: string) {
+  setInteresesFiltro((prev) =>
+    prev.includes(interes) ? prev.filter((i) => i !== interes) : [...prev, interes]
+  );
+}
+
+async function handleMensajeAutor(authorId: string) {
+  if (!user) return;
+  const info = requestInfoMap[authorId] ?? {};
+
+  const accepted = info.mine?.status === "accepted" || info.theirs?.status === "accepted";
+  if (accepted) {
+    const chatId = info.mine?.chat_id ?? info.theirs?.chat_id;
+    if (chatId) router.push(`/chat/${chatId}`);
+    return;
+  }
+
+  if (info.theirs?.status === "pending") {
+    router.push("/notificaciones");
+    return;
+  }
+
+  if (info.mine?.status === "pending") {
+    return;
+  }
+
+  setMensajeBusy(authorId);
+  const { error } = await sendMessageRequest(user.id, authorId);
+  if (!error) {
+    setRequestInfoMap((prev) => ({
+      ...prev,
+      [authorId]: { ...prev[authorId], mine: { status: "pending", chat_id: null } },
+    }));
+  }
+  setMensajeBusy(null);
+}
+
+function mensajeAutorLabel(authorId: string) {
+  const info = requestInfoMap[authorId] ?? {};
+  if (info.mine?.status === "accepted" || info.theirs?.status === "accepted") return "Chatear";
+  if (info.theirs?.status === "pending") return "Responder";
+  if (info.mine?.status === "pending") return "Enviado";
+  return "Mensaje";
+}
 
 const editarForo = (foro: any) => {
   setModoEdicion(true);
@@ -217,7 +323,6 @@ const actualizarForo = async () => {
   if (!foroEditando) return;
 
   console.log("ID:", foroEditando.id);
-  console.log("FOROS ANTES:", foros);
 
   const { data, error, status } = await supabase
     .from("foros")
@@ -238,20 +343,9 @@ const actualizarForo = async () => {
     return;
   }
 
-  if (data && data.length > 0) {
-    setForos((prev) =>
-      prev.map((f) =>
-        f.id === foroEditando.id
-          ? data[0]
-          : f
-      )
-    );
-
-    console.log("ACTUALIZADO EN ESTADO");
-  }
-
   alert("Actualizado");
   cerrarModal();
+  cargarForos();
 };
 
 const cerrarModal = () => {
@@ -279,6 +373,7 @@ const crearForo = async () => {
 
   const nuevoForo = {
     autor: user.email,
+    user_id: user.id,
     titulo: titulo.trim(),
     descripcion: descripcion.trim(),
     categoria: categoriaNueva,
@@ -321,13 +416,21 @@ const crearForo = async () => {
     const coincideCategoria =
       categoria === "Todos" || foro.categoria === categoria;
 
-    return coincideTexto && coincideCategoria;
+    const interesesAutor = foro.user_id ? authorInterests[foro.user_id] ?? [] : [];
+    const coincideIntereses =
+      interesesFiltro.length === 0 || interesesAutor.some((i) => interesesFiltro.includes(i));
+
+    return coincideTexto && coincideCategoria && coincideIntereses;
   });
 
   const renderPost = ({ item }: any) => (
     <View style={styles.postCard}>
       <View style={styles.headerPost}>
-        <View style={styles.userInfo}>
+        <TouchableOpacity
+          style={styles.userInfo}
+          disabled={!item.user_id}
+          onPress={() => item.user_id && router.push(`/usuario/${item.user_id}`)}
+        >
 <Image
   source={{
     uri:
@@ -361,25 +464,27 @@ const crearForo = async () => {
               </Text>
             </View>
           </View>
-        </View>
+        </TouchableOpacity>
 
-        <View style={styles.actions}>
-          <TouchableOpacity onPress={() => editarForo(item)}>
+        {item.user_id && item.user_id === user?.id && (
+          <View style={styles.actions}>
+            <TouchableOpacity onPress={() => editarForo(item)}>
+                <Ionicons
+                name="create-outline"
+                size={20}
+                color="#64748b"
+              />
+            </TouchableOpacity>
+
+            <TouchableOpacity onPress={() => eliminarForo(item.id)}>
               <Ionicons
-              name="create-outline"
-              size={20}
-              color="#64748b"
-            />
-          </TouchableOpacity>
-
-<TouchableOpacity onPress={() => eliminarForo(item.id)}>
-  <Ionicons
-    name="trash-outline"
-    size={20}
-    color="#ef4444"
-  />
-</TouchableOpacity>
-        </View>
+                name="trash-outline"
+                size={20}
+                color="#EF3340"
+              />
+            </TouchableOpacity>
+          </View>
+        )}
       </View>
 
       <Text style={styles.descripcion}>
@@ -417,6 +522,23 @@ const crearForo = async () => {
             {item.likes}
           </Text>
         </TouchableOpacity>
+
+        {item.user_id && item.user_id !== user?.id && (
+          <TouchableOpacity
+            style={styles.footerItem}
+            onPress={() => handleMensajeAutor(item.user_id)}
+            disabled={mensajeBusy === item.user_id}
+          >
+            {mensajeBusy === item.user_id ? (
+              <ActivityIndicator size="small" color="#64748b" />
+            ) : (
+              <>
+                <Ionicons name="paper-plane-outline" size={18} color="#64748b" />
+                <Text style={styles.footerText}>{mensajeAutorLabel(item.user_id)}</Text>
+              </>
+            )}
+          </TouchableOpacity>
+        )}
       </View>
     </View>
   );
@@ -479,15 +601,33 @@ const crearForo = async () => {
         ))}
       </View>
 
+      <Text style={styles.filtroInteresesLabel}>Filtrar por intereses del autor</Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.interesesFiltroRow}>
+        {INTERESES.map((interes) => {
+          const activo = interesesFiltro.includes(interes);
+          return (
+            <TouchableOpacity
+              key={interes}
+              onPress={() => toggleInteresFiltro(interes)}
+              style={[styles.categoriaBtn, activo && styles.categoriaActiva]}
+            >
+              <Text style={[styles.categoriaTexto, activo && styles.categoriaTextoActiva]}>
+                {interes}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </ScrollView>
+
 {fetching ? (
   <View style={styles.loadingContainer}>
-    <ActivityIndicator size="large" color="#6f7e49" />
+    <ActivityIndicator size="large" color="#324F40" />
   </View>
 ) : (
   <>
     <FlatList
       data={filtrados}
-      keyExtractor={(item) => String(item.id)}
+      keyExtractor={(item) => item.id}
       renderItem={renderPost}
       showsVerticalScrollIndicator={false}
     />
@@ -642,8 +782,9 @@ const crearForo = async () => {
         )}
       />
 
+
       <TextInput
-        placeholder="Escribe una Respuesta..."
+        placeholder="Escribe una respuesta..."
         value={nuevaRespuesta}
         onChangeText={setNuevaRespuesta}
         multiline
@@ -683,9 +824,15 @@ const crearForo = async () => {
           </Text>
 
         </TouchableOpacity>
+
+
       </View>
+
+
     </View>
+
   </View>
+
 </Modal>
   </>
 )}
@@ -696,8 +843,11 @@ const crearForo = async () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F7F8FA",
+    backgroundColor: "#F4F5F0",
     padding: 15,
+    width: "100%",
+    maxWidth: 720,
+    alignSelf: "center",
   },
 
   topBar: {
@@ -714,7 +864,7 @@ const styles = StyleSheet.create({
   },
 
   botonCrear: {
-    backgroundColor: "#b9d27b",
+    backgroundColor: "#324F40",
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: 15,
@@ -758,6 +908,17 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     marginRight: 8,
     backgroundColor: "white",
+  },
+
+  filtroInteresesLabel: {
+    color: "#64748b",
+    fontSize: 13,
+    fontWeight: "600",
+    marginBottom: 8,
+  },
+
+  interesesFiltroRow: {
+    marginBottom: 15,
   },
 
   modalOverlay: {
@@ -824,8 +985,8 @@ categoriaModal: {
 },
 
 categoriaModalActiva: {
-  backgroundColor: "#b9d27b",
-  borderColor: "#b9d27b",
+  backgroundColor: "#324F40",
+  borderColor: "#324F40",
 },
 
 categoriaModalTexto: {
@@ -861,7 +1022,7 @@ cancelarTexto: {
 guardarBtn: {
   flex: 1,
   marginLeft: 8,
-  backgroundColor: "#b9d27b",
+  backgroundColor: "#324F40",
   borderRadius: 10,
   paddingVertical: 12,
   justifyContent: "center",
@@ -876,8 +1037,8 @@ guardarTexto: {
 },
 
   categoriaActiva: {
-    backgroundColor: "#b9d27b",
-    borderColor: "#b9d27b",
+    backgroundColor: "#324F40",
+    borderColor: "#324F40",
   },
 
   categoriaTexto: {

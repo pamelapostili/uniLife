@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no, viewport-fit=cover" />
+    <title>UniLife — Red social universitaria</title>
+    <meta name="description" content="Conecta con estudiantes de tu universidad: foros, chats, grupos por intereses, compañeros cercanos y tu horario de clases." />
+
+    <!-- PWA -->
+    <link rel="manifest" href="/manifest.json" />
+    <meta name="theme-color" content="#324F40" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="UniLife" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="application-name" content="UniLife" />
+
+    <!-- Vista previa al compartir el enlace -->
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="UniLife — Red social universitaria" />
+    <meta property="og:description" content="Foros, chats, grupos y compañeros cercanos de tu universidad." />
+    <meta property="og:image" content="/icons/icon-512.png" />
+    <meta name="twitter:card" content="summary" />
+
+    <!-- The `react-native-web` recommended style reset: https://necolas.github.io/react-native-web/docs/setup/#root-element -->
+    <style id="expo-reset">
+      html,
+      body {
+        height: 100%;
+      }
+      body {
+        overflow: hidden;
+        background-color: #f4f5f0;
+      }
+      #root {
+        display: flex;
+        height: 100%;
+        flex: 1;
+      }
+    </style>
+
+    <script>
+      // Se guarda el aviso de instalación aunque llegue antes de que cargue React.
+      window.addEventListener("beforeinstallprompt", function (e) {
+        e.preventDefault();
+        window.__unilifeInstallPrompt = e;
+        window.dispatchEvent(new Event("unilife:installable"));
+      });
+      window.addEventListener("appinstalled", function () {
+        window.__unilifeInstallPrompt = null;
+        window.dispatchEvent(new Event("unilife:installed"));
+      });
+
+      // Registro del service worker y aviso de nueva versión.
+      // No se registra con el servidor de desarrollo de Expo (puerto 8081) para no cachear código en pruebas.
+      if ("serviceWorker" in navigator && location.port !== "8081") {
+        window.addEventListener("load", function () {
+          navigator.serviceWorker.register("/sw.js").then(function (reg) {
+            function avisar() {
+              window.__unilifeWaitingSW = reg.waiting;
+              window.dispatchEvent(new Event("unilife:update"));
+            }
+            if (reg.waiting && navigator.serviceWorker.controller) avisar();
+            reg.addEventListener("updatefound", function () {
+              var nuevo = reg.installing;
+              if (!nuevo) return;
+              nuevo.addEventListener("statechange", function () {
+                if (nuevo.state === "installed" && navigator.serviceWorker.controller) avisar();
+              });
+            });
+            // Busca versiones nuevas cada hora mientras la app está abierta.
+            setInterval(function () { reg.update(); }, 60 * 60 * 1000);
+          });
+          var recargando = false;
+          navigator.serviceWorker.addEventListener("controllerchange", function () {
+            if (recargando) return;
+            recargando = true;
+            location.reload();
+          });
+        });
+      }
+    </script>
+  </head>
+
+  <body>
+    <noscript>Necesitas activar JavaScript para usar UniLife.</noscript>
+    <div id="root"></div>
+  </body>
+</html>
