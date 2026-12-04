@@ -1,11 +1,17 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
+import { UniLifeTheme } from "@/constants/theme";
 import { supabase } from "./supabase";
+import { registrarMateriasDetectadas } from "./profesores";
+import { normalizarGrupoHorario } from "./grupo-horario";
 
 export type Clase = {
   id?: string;
   materia: string;
+  grado: string | null;
+  grupo: string | null;
+  tutor: string | null;
   profesor: string | null;
   salon: string | null;
   dia: number; // 1 = lunes ... 7 = domingo
@@ -24,7 +30,16 @@ export const DIAS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sáb
 export const DIAS_CORTOS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
 
 /** Paleta de la app para distinguir materias. */
-const COLORES = ["#324F40", "#1B4079", "#3b7dd8", "#8B5E3C", "#7B4B94", "#C2703D", "#2E8B8B", "#B03A48"];
+const COLORES = [
+  UniLifeTheme.brand.primary,
+  UniLifeTheme.brand.secondary,
+  UniLifeTheme.brand.blue,
+  UniLifeTheme.brand.pink,
+  UniLifeTheme.brand.amber,
+  UniLifeTheme.brand.accent,
+  UniLifeTheme.brand.primaryDark,
+  UniLifeTheme.brand.gradient[1],
+];
 
 export const notificacionesDisponibles = Platform.OS !== "web";
 
@@ -89,16 +104,16 @@ export function proximaClase(clases: Clase[], ahora = new Date()) {
 export async function cargarHorario(userId: string) {
   const { data, error } = await supabase
     .from("horario_clases")
-    .select("id, materia, profesor, salon, dia, hora_inicio, hora_fin, color")
+    .select("id, materia, grado, grupo, tutor, profesor, salon, dia, hora_inicio, hora_fin, color")
     .eq("user_id", userId)
     .order("dia")
     .order("hora_inicio");
 
   if (error) throw error;
-  return (data ?? []).map((c: any) => ({ ...c, hora_inicio: hhmm(c.hora_inicio), hora_fin: hhmm(c.hora_fin) })) as Clase[];
+  return (data ?? []).map((c: any) => ({ ...c, ...normalizarGrupoHorario(c.grado, c.grupo), hora_inicio: hhmm(c.hora_inicio), hora_fin: hhmm(c.hora_fin) })) as Clase[];
 }
 
-/** Manda la imagen a la Edge Function, que usa Claude para leer el horario. */
+/** Manda una imagen o PDF a la Edge Function para leer el horario. */
 export async function escanearHorario(base64: string, mediaType: string): Promise<ResultadoEscaneo> {
   const { data, error } = await supabase.functions.invoke("escanear-horario", {
     body: { image: base64, mediaType },
@@ -119,8 +134,11 @@ export async function escanearHorario(base64: string, mediaType: string): Promis
     const inicio = normalizarHora(String(c.hora_inicio ?? ""));
     const fin = normalizarHora(String(c.hora_fin ?? ""));
     if (!c.materia || !inicio || !fin || !(c.dia >= 1 && c.dia <= 7)) continue;
+    const seccion = normalizarGrupoHorario(c.grado, c.grupo);
     clases.push({
       materia: String(c.materia).trim(),
+      ...seccion,
+      tutor: c.tutor?.trim() || null,
       profesor: c.profesor?.trim() || null,
       salon: c.salon?.trim() || null,
       dia: c.dia,
@@ -139,12 +157,16 @@ export async function guardarHorario(userId: string, clases: Clase[]) {
 
   if (!clases.length) return [];
 
+  const clasesNormalizadas = clases.map((clase) => ({ ...clase, ...normalizarGrupoHorario(clase.grado, clase.grupo) }));
   const { data, error } = await supabase
     .from("horario_clases")
     .insert(
-      asignarColores(clases).map((c) => ({
+      asignarColores(clasesNormalizadas).map((c) => ({
         user_id: userId,
         materia: c.materia,
+        grado: c.grado?.trim() || null,
+        grupo: c.grupo?.trim() || null,
+        tutor: c.tutor?.trim() || null,
         profesor: c.profesor || null,
         salon: c.salon || null,
         dia: c.dia,
@@ -153,10 +175,15 @@ export async function guardarHorario(userId: string, clases: Clase[]) {
         color: c.color,
       }))
     )
-    .select("id, materia, profesor, salon, dia, hora_inicio, hora_fin, color");
+    .select("id, materia, grado, grupo, tutor, profesor, salon, dia, hora_inicio, hora_fin, color");
 
   if (error) throw error;
-  return (data ?? []).map((c: any) => ({ ...c, hora_inicio: hhmm(c.hora_inicio), hora_fin: hhmm(c.hora_fin) })) as Clase[];
+  try {
+    await registrarMateriasDetectadas(clasesNormalizadas.map((c) => ({ materia: c.materia, grado: c.grado, grupo: c.grupo, tutor: c.tutor, profesor: c.profesor })));
+  } catch (e) {
+    console.warn("[materias_detectadas] No se pudieron registrar las materias del horario.", e);
+  }
+  return (data ?? []).map((c: any) => ({ ...c, ...normalizarGrupoHorario(c.grado, c.grupo), hora_inicio: hhmm(c.hora_inicio), hora_fin: hhmm(c.hora_fin) })) as Clase[];
 }
 
 // ---------- Recordatorios ----------

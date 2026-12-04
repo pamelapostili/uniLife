@@ -1,6 +1,10 @@
+import { useColorScheme } from "@/hooks/use-color-scheme";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
+import { UniLifeTheme } from "../constants/theme";
+import PageFooter from "../components/PageFooter";
+import { useMainColumnCardStyle } from "../components/pageCard";
 import {
   ActivityIndicator,
   FlatList,
@@ -12,8 +16,7 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
-  View
-} from "react-native";
+  View} from "react-native";
 
 import { fetchRequestInfoBulk, RequestInfo, sendMessageRequest } from "../lib/messageRequests";
 import { INTERESES } from "../lib/intereses";
@@ -30,8 +33,21 @@ const categorias = [
   "Ayuda",
 ];
 
+function tiempoRelativo(value: string) {
+  const minutes = Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 60_000));
+  if (!Number.isFinite(minutes)) return "";
+  if (minutes < 1) return "ahora";
+  if (minutes < 60) return `hace ${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `hace ${hours} h`;
+  return `hace ${Math.floor(hours / 24)} d`;
+}
+
 export default function ForosScreen() {
   const { user, loading } = useUser();
+  const dark = useColorScheme() === "dark";
+  const palette = dark ? UniLifeTheme.dark : UniLifeTheme.light;
+  const mainColumnCardStyle = useMainColumnCardStyle(palette);
   const router = useRouter();
   const [fetching, setFetching] = useState(true);
   const [busqueda, setBusqueda] = useState("");
@@ -42,6 +58,8 @@ export default function ForosScreen() {
   const [mensajeBusy, setMensajeBusy] = useState<string | null>(null);
 
 const [foros, setForos] = useState<any[]>([]);
+const [likedForumIds, setLikedForumIds] = useState<Set<string>>(new Set());
+const [likingForumIds, setLikingForumIds] = useState<Set<string>>(new Set());
 
   const [titulo, setTitulo] = useState("");
   const [descripcion, setDescripcion] = useState("");
@@ -55,38 +73,6 @@ const [foroSeleccionado, setForoSeleccionado] = useState<any>(null);
 const [respuestas, setRespuestas] = useState<any[]>([]);
 const [nuevaRespuesta, setNuevaRespuesta] = useState("");
 
-useEffect(() => {
-  console.log("USER:", user);
-  console.log("LOADING:", loading);
-
-if (!loading && !user) {
-  setFetching(false);
-  router.replace("/login");
-  return;
-}
-
-  if (user) {
-    console.log("Cargando foros...");
-    cargarForos();
-  }
-}, [loading, user]);
-
-// Tiempo real: cualquier publicación nueva, editada, borrada, con like o
-// respuesta nueva (que suma al contador) se refleja para todos sin recargar.
-useEffect(() => {
-  if (!user) return;
-
-  const channel = supabase
-    .channel("foros-realtime")
-    .on("postgres_changes", { event: "*", schema: "public", table: "foros" }, () => cargarForos())
-    .subscribe();
-
-  return () => {
-    supabase.removeChannel(channel);
-  };
-}, [user]);
-
-
   const cargarForos = async () => {
   setFetching(true);
 
@@ -95,10 +81,8 @@ useEffect(() => {
     .select("*")
     .order("creado", { ascending: false });
 
-  console.log("DATA:", data);
-  console.log("ERROR:", error);
-
   if (error) {
+    console.error("[foros.select]", error.message);
     alert(error.message);
     setFetching(false);
     return;
@@ -106,6 +90,17 @@ useEffect(() => {
 
   setForos(data ?? []);
   setFetching(false);
+
+  if (user && data?.length) {
+    const { data: likes } = await supabase
+      .from("likes_foros")
+      .select("foro_id")
+      .eq("user_id", user.id)
+      .in("foro_id", data.map((foro: any) => foro.id));
+    setLikedForumIds(new Set((likes ?? []).map((like: any) => String(like.foro_id))));
+  } else {
+    setLikedForumIds(new Set());
+  }
 
   const authorIds = Array.from(
     new Set((data ?? []).map((f: any) => f.user_id).filter((id: any) => !!id))
@@ -128,6 +123,28 @@ useEffect(() => {
     setRequestInfoMap({});
   }
 };
+
+useEffect(() => {
+  if (!loading && !user) {
+    setFetching(false);
+    router.replace("/login");
+    return;
+  }
+
+  if (user) {
+    cargarForos();
+  }
+}, [loading, user]);
+
+// Tiempo real: publicaciones nuevas, ediciones, borrados, likes y respuestas.
+useEffect(() => {
+  if (!user) return;
+  const channel = supabase
+    .channel("foros-realtime")
+    .on("postgres_changes", { event: "*", schema: "public", table: "foros" }, () => cargarForos())
+    .subscribe();
+  return () => { void supabase.removeChannel(channel); };
+}, [user]);
 
 // Mientras el modal de respuestas está abierto, las respuestas nuevas de
 // otros usuarios aparecen solas (sin tener que cerrar y volver a abrir).
@@ -289,6 +306,10 @@ const agregarRespuesta = async () => {
 const darLike = async (foro: any) => {
 
   if (!user) return;
+  const foroId = String(foro.id);
+  if (likedForumIds.has(foroId) || likingForumIds.has(foroId)) return;
+
+  setLikingForumIds((prev) => new Set(prev).add(foroId));
 
   const { error } = await supabase
     .from("likes_foros")
@@ -300,13 +321,25 @@ const darLike = async (foro: any) => {
   if (error) {
 
     if (error.code === "23505") {
-      alert("Ya diste like");
+      setLikedForumIds((prev) => new Set(prev).add(foroId));
+      setLikingForumIds((prev) => {
+        const next = new Set(prev);
+        next.delete(foroId);
+        return next;
+      });
       return;
     }
 
     alert(error.message);
+    setLikingForumIds((prev) => {
+      const next = new Set(prev);
+      next.delete(foroId);
+      return next;
+    });
     return;
   }
+
+  setLikedForumIds((prev) => new Set(prev).add(foroId));
 
   await supabase
     .from("foros")
@@ -316,29 +349,28 @@ const darLike = async (foro: any) => {
     .eq("id", foro.id);
 
   cargarForos();
+  setLikingForumIds((prev) => {
+    const next = new Set(prev);
+    next.delete(foroId);
+    return next;
+  });
 };
 
 
 const actualizarForo = async () => {
   if (!foroEditando) return;
 
-  console.log("ID:", foroEditando.id);
-
-  const { data, error, status } = await supabase
+  const { error } = await supabase
     .from("foros")
     .update({
       titulo: titulo.trim(),
       descripcion: descripcion.trim(),
       categoria: categoriaNueva,
     })
-    .eq("id", foroEditando.id)
-    .select();
-
-  console.log("STATUS:", status);
-  console.log("DATA:", data);
-  console.log("ERROR:", error);
+    .eq("id", foroEditando.id);
 
   if (error) {
+    console.error("[foros.update]", error.message);
     alert(error.message);
     return;
   }
@@ -382,20 +414,13 @@ const crearForo = async () => {
   };
 
 
-  console.log("Insertando:", nuevoForo);
-
-
-  const { data, error } = await supabase
+  const { error } = await supabase
     .from("foros")
-    .insert(nuevoForo)
-    .select();
-
-
-  console.log("Respuesta Supabase:", data);
-  console.log("Error Supabase:", error);
+    .insert(nuevoForo);
 
 
   if (error) {
+    console.error("[foros.insert]", error.message);
     alert(error.message);
     return;
   }
@@ -424,7 +449,7 @@ const crearForo = async () => {
   });
 
   const renderPost = ({ item }: any) => (
-    <View style={styles.postCard}>
+    <View style={[styles.postCard, { backgroundColor: palette.surface, borderColor: palette.border }]}>
       <View style={styles.headerPost}>
         <TouchableOpacity
           style={styles.userInfo}
@@ -433,34 +458,32 @@ const crearForo = async () => {
         >
 <Image
   source={{
-    uri:
-      item.avatar ??
-      "https://i.pravatar.cc/150",
+    uri: item.avatar ?? `https://api.dicebear.com/6.x/initials/svg?seed=${encodeURIComponent(item.autor || "Estudiante")}`,
   }}
   style={styles.avatar}
 />
           <View>
-            <Text style={styles.tituloPost}>
+            <Text style={[styles.tituloPost, { color: palette.text }]}>
               {item.titulo}
             </Text>
 
             <View style={styles.metaRow}>
-              <Text style={styles.autor}>
+              <Text style={[styles.autor, { color: palette.textMuted }]}>
                 {item.autor}
               </Text>
 
-              <Text style={styles.dot}>•</Text>
+              <Text style={[styles.dot, { color: palette.textMuted }]}>•</Text>
 
-              <View style={styles.badge}>
-                <Text style={styles.badgeText}>
+              <View style={[styles.badge, { backgroundColor: palette.surfaceMuted }]}>
+                <Text style={[styles.badgeText, { color: palette.primary }]}>
                   {item.categoria}
                 </Text>
               </View>
 
-              <Text style={styles.dot}>•</Text>
+              <Text style={[styles.dot, { color: palette.textMuted }]}>•</Text>
 
-              <Text style={styles.tiempo}>
-                {new Date(item.creado).toLocaleDateString()}
+              <Text style={[styles.tiempo, { color: palette.textMuted }]}>
+              {tiempoRelativo(item.creado)}
               </Text>
             </View>
           </View>
@@ -472,7 +495,7 @@ const crearForo = async () => {
                 <Ionicons
                 name="create-outline"
                 size={20}
-                color="#64748b"
+                color={palette.textMuted}
               />
             </TouchableOpacity>
 
@@ -480,14 +503,14 @@ const crearForo = async () => {
               <Ionicons
                 name="trash-outline"
                 size={20}
-                color="#EF3340"
+                color={palette.danger}
               />
             </TouchableOpacity>
           </View>
         )}
       </View>
 
-      <Text style={styles.descripcion}>
+      <Text style={[styles.descripcion, { color: palette.text }]}>
         {item.descripcion}
       </Text>
 
@@ -499,11 +522,11 @@ const crearForo = async () => {
 
   <Ionicons
     name="chatbubble-outline"
-    size={18}
-    color="#64748b"
+    size={22}
+    color={palette.textMuted}
   />
 
-  <Text style={styles.footerText}>
+  <Text style={[styles.footerText, { color: palette.textMuted }]}>
     {item.respuestas} respuestas
   </Text>
 
@@ -512,13 +535,14 @@ const crearForo = async () => {
         <TouchableOpacity
           style={styles.footerItem}
           onPress={() => darLike(item)}
+          disabled={likedForumIds.has(String(item.id)) || likingForumIds.has(String(item.id))}
         >
           <Ionicons
-            name="thumbs-up-outline"
-            size={18}
-            color="#64748b"
+            name={likedForumIds.has(String(item.id)) ? "thumbs-up" : "thumbs-up-outline"}
+            size={22}
+            color={palette.textMuted}
           />
-          <Text style={styles.footerText}>
+          <Text style={[styles.footerText, { color: palette.textMuted }]}>
             {item.likes}
           </Text>
         </TouchableOpacity>
@@ -530,11 +554,11 @@ const crearForo = async () => {
             disabled={mensajeBusy === item.user_id}
           >
             {mensajeBusy === item.user_id ? (
-              <ActivityIndicator size="small" color="#64748b" />
+              <ActivityIndicator size="small" color={palette.textMuted} />
             ) : (
               <>
-                <Ionicons name="paper-plane-outline" size={18} color="#64748b" />
-                <Text style={styles.footerText}>{mensajeAutorLabel(item.user_id)}</Text>
+                <Ionicons name="paper-plane-outline" size={22} color={palette.textMuted} />
+                <Text style={[styles.footerText, { color: palette.textMuted }]}>{mensajeAutorLabel(item.user_id)}</Text>
               </>
             )}
           </TouchableOpacity>
@@ -544,17 +568,18 @@ const crearForo = async () => {
   );
 
   return (
-    <View style={styles.container}>
+      <View style={[styles.container, mainColumnCardStyle]}>
       <View style={styles.topBar}>
-        <Text style={styles.title}>
-          Foros de la Comunidad
-        </Text>
+        <View style={styles.titleBlock}>
+          <Text style={[styles.title, { color: palette.text }]}>Foros</Text>
+          <Text style={[styles.pageSubtitle, { color: palette.textMuted }]}>Ideas, preguntas y conversaciones del campus.</Text>
+        </View>
 
-        <TouchableOpacity style={styles.botonCrear} onPress={() => setModalVisible(true)}>
+        <TouchableOpacity style={styles.botonCrear} onPress={() => setModalVisible(true)} accessibilityRole="button" accessibilityLabel="Crear foro">
           <Ionicons
             name="add"
             size={20}
-            color="white"
+            color={UniLifeTheme.brand.onPrimary}
           />
           <Text style={styles.textoCrear}>
             Crear Foro
@@ -562,56 +587,56 @@ const crearForo = async () => {
         </TouchableOpacity>
       </View>
 
-      <View style={styles.searchContainer}>
+      <View style={[styles.searchContainer, { backgroundColor: palette.surface, borderColor: palette.border }]}>
         <Ionicons
           name="search-outline"
           size={20}
-          color="#94a3b8"
+          color={UniLifeTheme.swatches.hex_94a3b8}
         />
 
         <TextInput
           placeholder="Buscar en Foros..."
+          placeholderTextColor={palette.textMuted}
           value={busqueda}
           onChangeText={setBusqueda}
-          style={styles.input}
+          style={[styles.input, { color: palette.text }]}
         />
       </View>
 
-      <View style={styles.categorias}>
-        {categorias.map((cat) => (
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.categorias} contentContainerStyle={styles.categoryContent}>
+        {categorias.map((cat) => {
+          const active = categoria === cat;
+          return (
           <TouchableOpacity
             key={cat}
             onPress={() => setCategoria(cat)}
-            style={[
-              styles.categoriaBtn,
-              categoria === cat &&
-                styles.categoriaActiva,
-            ]}
+            accessibilityRole="button"
+            accessibilityState={{ selected: active }}
+            style={[styles.categoriaBtn, { backgroundColor: active ? palette.primary : palette.chip, borderColor: active ? palette.primary : palette.chipBorder }]}
           >
             <Text
-              style={[
-                styles.categoriaTexto,
-                categoria === cat &&
-                  styles.categoriaTextoActiva,
-              ]}
+              style={[styles.categoriaTexto, { color: active ? palette.onPrimary : palette.text }]}
             >
               {cat}
             </Text>
           </TouchableOpacity>
-        ))}
-      </View>
+          );
+        })}
+      </ScrollView>
 
-      <Text style={styles.filtroInteresesLabel}>Filtrar por intereses del autor</Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.interesesFiltroRow}>
+      <Text style={[styles.filtroInteresesLabel, { color: palette.textMuted }]}>Filtrar por intereses del autor</Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.interesesFiltroRow} contentContainerStyle={styles.categoryContent}>
         {INTERESES.map((interes) => {
           const activo = interesesFiltro.includes(interes);
           return (
             <TouchableOpacity
               key={interes}
               onPress={() => toggleInteresFiltro(interes)}
-              style={[styles.categoriaBtn, activo && styles.categoriaActiva]}
+              accessibilityRole="button"
+              accessibilityState={{ selected: activo }}
+              style={[styles.categoriaBtn, { backgroundColor: activo ? palette.primary : palette.chip, borderColor: activo ? palette.primary : palette.chipBorder }]}
             >
-              <Text style={[styles.categoriaTexto, activo && styles.categoriaTextoActiva]}>
+              <Text style={[styles.categoriaTexto, { color: activo ? palette.onPrimary : palette.text }]}>
                 {interes}
               </Text>
             </TouchableOpacity>
@@ -621,7 +646,7 @@ const crearForo = async () => {
 
 {fetching ? (
   <View style={styles.loadingContainer}>
-    <ActivityIndicator size="large" color="#324F40" />
+    <ActivityIndicator size="large" color={UniLifeTheme.swatches.hex_324f40} />
   </View>
 ) : (
   <>
@@ -629,7 +654,10 @@ const crearForo = async () => {
       data={filtrados}
       keyExtractor={(item) => item.id}
       renderItem={renderPost}
+        contentContainerStyle={styles.postsContent}
       showsVerticalScrollIndicator={false}
+      ListFooterComponent={<PageFooter />}
+        ListEmptyComponent={<View style={[styles.noPosts, { backgroundColor: palette.surface, borderColor: palette.border }]}><Ionicons name="chatbubbles-outline" size={42} color={UniLifeTheme.brand.secondary} /><Text style={[styles.noPostsTitle, { color: palette.text }]}>Aún no hay conversaciones</Text><Text style={[styles.noPostsText, { color: palette.textMuted }]}>Prueba otro filtro o crea el primer foro de esta categoría.</Text></View>}
     />
 
    <Modal
@@ -712,7 +740,7 @@ const crearForo = async () => {
           <Ionicons
             name="checkmark"
             size={18}
-            color="white"
+            color={UniLifeTheme.brand.onPrimary}
           />
 <Text style={styles.guardarTexto}>
   {modoEdicion ? "Actualizar" : "Guardar"}
@@ -745,7 +773,7 @@ const crearForo = async () => {
         renderItem={({item})=>(
           <View
             style={{
-              backgroundColor:"#F1F5F9",
+              backgroundColor:UniLifeTheme.swatches.hex_f1f5f9,
               padding:10,
               borderRadius:10,
               marginBottom:10
@@ -755,7 +783,7 @@ const crearForo = async () => {
             <Text
               style={{
                 fontWeight:"700",
-                color:"#334155"
+                color:UniLifeTheme.swatches.hex_334155
               }}
             >
               {item.autor}
@@ -770,7 +798,7 @@ const crearForo = async () => {
             <Text
               style={{
                 fontSize:12,
-                color:"#64748b"
+                color:UniLifeTheme.swatches.hex_64748b
               }}
             >
               {new Date(item.creado)
@@ -816,7 +844,7 @@ const crearForo = async () => {
           <Ionicons
             name="send"
             size={18}
-            color="white"
+            color={UniLifeTheme.brand.onPrimary}
           />
 
           <Text style={styles.guardarTexto}>
@@ -843,10 +871,11 @@ const crearForo = async () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F4F5F0",
-    padding: 15,
+    backgroundColor: UniLifeTheme.light.background,
+    paddingHorizontal: UniLifeTheme.space.x4,
+    paddingTop: 16,
     width: "100%",
-    maxWidth: 720,
+    maxWidth: UniLifeTheme.layout.desktopContentWidth,
     alignSelf: "center",
   },
 
@@ -854,83 +883,93 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginTop: 10,
-    marginBottom: 15,
+    marginBottom: UniLifeTheme.space.x4,
+    gap: 12,
   },
+  titleBlock: { flex: 1, minWidth: 0 },
+  pageSubtitle: { color: UniLifeTheme.light.textMuted, fontSize: 13, lineHeight: 19, marginTop: 5 },
 
   title: {
-    fontSize: 24,
+    fontSize: UniLifeTheme.type.title,
+    lineHeight: 36,
     fontWeight: "700",
+    color: UniLifeTheme.light.text,
   },
 
   botonCrear: {
-    backgroundColor: "#324F40",
+    backgroundColor: UniLifeTheme.brand.primary,
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 15,
+    paddingHorizontal: 16,
+    minHeight: 44,
     paddingVertical: 10,
-    borderRadius: 10,
+    borderRadius: UniLifeTheme.radius.pill,
   },
 
   textoCrear: {
-    color: "white",
+    color: UniLifeTheme.brand.onPrimary,
     fontWeight: "600",
     marginLeft: 5,
   },
 
   searchContainer: {
-    backgroundColor: "white",
-    borderRadius: 12,
+    backgroundColor: UniLifeTheme.light.surface,
+    borderRadius: UniLifeTheme.radius.pill,
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: 12,
-    marginBottom: 15,
+    marginBottom: 16,
     borderWidth: 1,
-    borderColor: "#E2E8F0",
+    borderColor: UniLifeTheme.light.border,
   },
 
   input: {
     flex: 1,
-    height: 50,
+    height: 48,
     marginLeft: 10,
   },
 
   categorias: {
-    flexDirection: "row",
-    marginBottom: 15,
+    flexGrow: 0,
+    flexShrink: 0,
+    marginBottom: 16,
   },
+  categoryContent: { flexDirection: "row", gap: 8, paddingRight: 16 },
 
   categoriaBtn: {
     borderWidth: 1,
-    borderColor: "#D1D5DB",
-    borderRadius: 10,
+    borderColor: UniLifeTheme.light.border,
+    borderRadius: UniLifeTheme.radius.pill,
     paddingHorizontal: 15,
-    paddingVertical: 10,
-    marginRight: 8,
-    backgroundColor: "white",
+    minHeight: 44,
+    paddingVertical: 9,
+    backgroundColor: UniLifeTheme.light.surface,
   },
 
   filtroInteresesLabel: {
-    color: "#64748b",
+    color: UniLifeTheme.swatches.hex_64748b,
     fontSize: 13,
+    lineHeight: 19,
     fontWeight: "600",
-    marginBottom: 8,
+    marginBottom: 9,
   },
 
   interesesFiltroRow: {
-    marginBottom: 15,
+    flexGrow: 0,
+    flexShrink: 0,
+    marginBottom: 18,
   },
 
   modalOverlay: {
   flex: 1,
-  backgroundColor: "rgba(0,0,0,0.45)",
+  backgroundColor: UniLifeTheme.swatches.rgba_rgba_0_0_0_0_45,
   justifyContent: "center",
   alignItems: "center",
 },
 
 modalContainer: {
   width: "82%",
-  backgroundColor: "#fff",
+  backgroundColor: UniLifeTheme.swatches.hex_fff,
   borderRadius: 18,
   padding: 20,
 },
@@ -940,12 +979,12 @@ modalTitle: {
   fontWeight: "700",
   textAlign: "center",
   marginBottom: 20,
-  color: "#334155",
+  color: UniLifeTheme.swatches.hex_334155,
 },
 
 modalInput: {
   borderWidth: 1,
-  borderColor: "#E2E8F0",
+  borderColor: UniLifeTheme.swatches.hex_e2e8f0,
   borderRadius: 10,
   padding: 12,
   marginBottom: 12,
@@ -953,7 +992,7 @@ modalInput: {
 
 modalDescription: {
   borderWidth: 1,
-  borderColor: "#E2E8F0",
+  borderColor: UniLifeTheme.swatches.hex_e2e8f0,
   borderRadius: 10,
   padding: 12,
   height: 90,
@@ -964,7 +1003,7 @@ categoriaTitulo: {
   marginTop: 15,
   marginBottom: 10,
   fontWeight: "600",
-  color: "#475569",
+  color: UniLifeTheme.swatches.hex_475569,
 },
 
 categoriaSelector: {
@@ -975,27 +1014,27 @@ categoriaSelector: {
 
 categoriaModal: {
   borderWidth: 1,
-  borderColor: "#d1d5db",
+  borderColor: UniLifeTheme.swatches.hex_d1d5db,
   borderRadius: 20,
   paddingHorizontal: 14,
   paddingVertical: 8,
   marginRight: 8,
   marginBottom: 8,
-  backgroundColor: "#F8FAFC",
+  backgroundColor: UniLifeTheme.swatches.hex_f8fafc,
 },
 
 categoriaModalActiva: {
-  backgroundColor: "#324F40",
-  borderColor: "#324F40",
+  backgroundColor: UniLifeTheme.brand.primary,
+  borderColor: UniLifeTheme.brand.primary,
 },
 
 categoriaModalTexto: {
-  color: "#64748b",
+  color: UniLifeTheme.swatches.hex_64748b,
   fontWeight: "600",
 },
 
 categoriaModalTextoActivo: {
-  color: "#fff",
+  color: UniLifeTheme.swatches.hex_fff,
 },
 
 modalButtons: {
@@ -1008,7 +1047,7 @@ cancelarBtn: {
   flex: 1,
   marginRight: 8,
   borderWidth: 1,
-  borderColor: "#CBD5E1",
+  borderColor: UniLifeTheme.swatches.hex_cbd5e1,
   borderRadius: 10,
   paddingVertical: 12,
   alignItems: "center",
@@ -1016,14 +1055,15 @@ cancelarBtn: {
 
 cancelarTexto: {
   fontWeight: "600",
-  color: "#475569",
+  color: UniLifeTheme.swatches.hex_475569,
 },
 
 guardarBtn: {
   flex: 1,
   marginLeft: 8,
-  backgroundColor: "#324F40",
-  borderRadius: 10,
+  backgroundColor: UniLifeTheme.brand.primary,
+  borderRadius: UniLifeTheme.radius.pill,
+  minHeight: 44,
   paddingVertical: 12,
   justifyContent: "center",
   alignItems: "center",
@@ -1031,14 +1071,14 @@ guardarBtn: {
 },
 
 guardarTexto: {
-  color: "white",
+  color: UniLifeTheme.brand.onPrimary,
   fontWeight: "700",
   marginLeft: 5,
 },
 
   categoriaActiva: {
-    backgroundColor: "#324F40",
-    borderColor: "#324F40",
+    backgroundColor: UniLifeTheme.brand.primary,
+    borderColor: UniLifeTheme.brand.primary,
   },
 
   categoriaTexto: {
@@ -1046,40 +1086,52 @@ guardarTexto: {
   },
 
   categoriaTextoActiva: {
-    color: "white",
+    color: UniLifeTheme.brand.onPrimary,
   },
 
+  postsContent: { paddingBottom: 32, gap: 16 },
   postCard: {
-    backgroundColor: "white",
-    borderRadius: 15,
-    padding: 15,
-    marginBottom: 15,
+    backgroundColor: UniLifeTheme.light.surface,
+    borderRadius: UniLifeTheme.radius.large,
+    padding: 18,
     borderWidth: 1,
-    borderColor: "#E5E7EB",
+    borderColor: UniLifeTheme.light.border,
+    ...UniLifeTheme.shadow.card,
   },
+  noPosts: { minHeight: 220, alignItems: "center", justifyContent: "center", backgroundColor: UniLifeTheme.light.surface, borderRadius: UniLifeTheme.radius.large, borderWidth: 1, padding: 28, gap: 10 },
+  noPostsTitle: { textAlign: "center", fontSize: 17, lineHeight: 24, fontWeight: "600" },
+  noPostsText: { textAlign: "center", fontSize: 14, lineHeight: 21, maxWidth: 300 },
 
   headerPost: {
     flexDirection: "row",
     justifyContent: "space-between",
+    alignItems: "center",
+    gap: 12,
   },
 
   userInfo: {
     flexDirection: "row",
     flex: 1,
+    alignItems: "center",
+    minWidth: 0,
   },
 
   avatar: {
-    width: 45,
-    height: 45,
-    borderRadius: 25,
-    marginRight: 12,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    borderWidth: 2,
+    borderColor: UniLifeTheme.brand.secondary,
+    marginRight: 11,
   },
 
   tituloPost: {
-    fontWeight: "700",
-    fontSize: 16,
+    fontWeight: "600",
+    fontSize: 17,
+    lineHeight: 23,
+    color: UniLifeTheme.light.text,
     flexWrap: "wrap",
-    maxWidth: 240,
+    flexShrink: 1,
   },
 
   metaRow: {
@@ -1090,27 +1142,27 @@ guardarTexto: {
   },
 
   autor: {
-    color: "#64748b",
+    color: UniLifeTheme.swatches.hex_64748b,
   },
 
   tiempo: {
-    color: "#64748b",
+    color: UniLifeTheme.swatches.hex_64748b,
   },
 
   dot: {
     marginHorizontal: 5,
-    color: "#64748b",
+    color: UniLifeTheme.swatches.hex_64748b,
   },
 
   badge: {
-    backgroundColor: "#e3edca",
+    backgroundColor: UniLifeTheme.swatches.hex_e8f0e9,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 10,
   },
 
   badgeText: {
-    color: "#7f7f7f",
+    color: UniLifeTheme.brand.primaryDark,
     fontSize: 12,
     fontWeight: "600",
   },
@@ -1126,23 +1178,28 @@ guardarTexto: {
   },
 
   descripcion: {
-    marginTop: 12,
-    color: "#334155",
+    marginTop: 16,
+    fontSize: 15,
+    color: UniLifeTheme.light.text,
+    lineHeight: 22,
   },
 
   footer: {
     flexDirection: "row",
-    marginTop: 15,
+    marginTop: 12,
+    gap: 12,
+    flexWrap: "wrap",
   },
 
   footerItem: {
     flexDirection: "row",
     alignItems: "center",
-    marginRight: 20,
+    minHeight: 44,
+    gap: 6,
   },
 
   footerText: {
     marginLeft: 5,
-    color: "#64748b",
+    color: UniLifeTheme.swatches.hex_64748b,
   },
 });

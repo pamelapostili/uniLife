@@ -1,3 +1,4 @@
+import { UniLifeTheme } from "@/constants/theme";
 import { Ionicons } from "@expo/vector-icons";
 import * as Clipboard from "expo-clipboard";
 import * as DocumentPicker from "expo-document-picker";
@@ -460,7 +461,7 @@ export default function ChatThread() {
             <Image source={{ uri: url }} style={styles.mediaImage} resizeMode="cover" />
           ) : (
             <View style={[styles.mediaImage, styles.mediaLoading]}>
-              <ActivityIndicator color="#fff" />
+              <ActivityIndicator color={UniLifeTheme.swatches.hex_fff} />
             </View>
           )}
         </Pressable>
@@ -476,13 +477,13 @@ export default function ChatThread() {
         >
           {url ? (
             <View style={styles.playCircle}>
-              <Ionicons name="play" size={28} color="#1B4079" />
+              <Ionicons name="play" size={28} color={UniLifeTheme.swatches.hex_244a38} />
             </View>
           ) : (
-            <ActivityIndicator color="#fff" />
+            <ActivityIndicator color={UniLifeTheme.swatches.hex_fff} />
           )}
           <View style={styles.videoLabel}>
-            <Ionicons name="videocam" size={14} color="#fff" />
+            <Ionicons name="videocam" size={14} color={UniLifeTheme.swatches.hex_fff} />
             <Text style={styles.videoLabelText}>{formatBytes(item.attachment_size) || "Video"}</Text>
           </View>
         </Pressable>
@@ -496,7 +497,7 @@ export default function ChatThread() {
         style={[styles.fileCard, isMine ? styles.fileCardMine : styles.fileCardOther]}
       >
         <View style={[styles.fileIcon, isMine ? styles.fileIconMine : styles.fileIconOther]}>
-          <Ionicons name="document-text" size={22} color={isMine ? "#324F40" : "#fff"} />
+          <Ionicons name="document-text" size={22} color={isMine ? UniLifeTheme.swatches.hex_324f40 : UniLifeTheme.swatches.hex_fff} />
         </View>
         <View style={{ flexShrink: 1 }}>
           <Text style={[styles.fileName, !isMine && styles.textDark]} numberOfLines={2}>
@@ -513,7 +514,7 @@ export default function ChatThread() {
   if (loading || fetching) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#324F40" />
+        <ActivityIndicator size="large" color={UniLifeTheme.swatches.hex_324f40} />
       </View>
     );
   }
@@ -549,9 +550,9 @@ export default function ChatThread() {
               {ideas.length === 0 ? (
                 <TouchableOpacity style={styles.ideasBtn} onPress={pedirIdeas} disabled={cargandoIdeas}>
                   {cargandoIdeas ? (
-                    <ActivityIndicator size="small" color="#fff" />
+                    <ActivityIndicator size="small" color={UniLifeTheme.swatches.hex_fff} />
                   ) : (
-                    <Ionicons name="sparkles" size={16} color="#fff" />
+                    <Ionicons name="sparkles" size={16} color={UniLifeTheme.swatches.hex_fff} />
                   )}
                   <Text style={styles.ideasBtnText}>
                     {cargandoIdeas ? "Pensando ideas..." : "Ideas para romper el hielo con IA"}
@@ -566,7 +567,7 @@ export default function ChatThread() {
                     </TouchableOpacity>
                   ))}
                   <TouchableOpacity onPress={pedirIdeas} disabled={cargandoIdeas} style={styles.ideasOtra}>
-                    <Ionicons name="refresh" size={14} color="#324F40" />
+                    <Ionicons name="refresh" size={14} color={UniLifeTheme.swatches.hex_324f40} />
                     <Text style={styles.ideasOtraText}>{cargandoIdeas ? "Pensando..." : "Otras ideas"}</Text>
                   </TouchableOpacity>
                 </>
@@ -580,7 +581,7 @@ export default function ChatThread() {
           uploadingCount > 0 ? (
             <View style={[styles.messageWrapper, styles.ownWrapper]}>
               <View style={[styles.messageRow, styles.ownMessage, styles.uploadingRow]}>
-                <ActivityIndicator size="small" color="#fff" />
+                <ActivityIndicator size="small" color={UniLifeTheme.swatches.hex_fff} />
                 <Text style={styles.messageText}>
                   {uploadingCount === 1 ? "Enviando archivo..." : `Enviando ${uploadingCount} archivos...`}
                 </Text>
@@ -600,7 +601,7 @@ export default function ChatThread() {
                 hoveredId === item.id || menuMessage?.id === item.id ? styles.dotsVisible : styles.dotsHidden,
               ]}
             >
-              <Ionicons name="ellipsis-horizontal" size={18} color="#324F40" />
+              <Ionicons name="ellipsis-horizontal" size={18} color={UniLifeTheme.swatches.hex_324f40} />
             </TouchableOpacity>
           ) : null;
           return (
@@ -641,7 +642,7 @@ export default function ChatThread() {
 
       {editingMessage && (
         <View style={styles.editBanner}>
-          <Ionicons name="create-outline" size={18} color="#324F40" />
+          <Ionicons name="create-outline" size={18} color={UniLifeTheme.swatches.hex_324f40} />
           <View style={{ flex: 1 }}>
             <Text style={styles.editBannerTitle}>Editando mensaje</Text>
             <Text style={styles.editBannerText} numberOfLines={1}>
@@ -649,7 +650,7 @@ export default function ChatThread() {
             </Text>
           </View>
           <TouchableOpacity onPress={cancelEdit} style={styles.editBannerClose}>
-            <Ionicons name="close" size={20} color="#6b7280" />
+            <Ionicons name="close" size={20} color={UniLifeTheme.swatches.hex_6b7280} />
           </TouchableOpacity>
         </View>
       )}
@@ -657,7 +658,7 @@ export default function ChatThread() {
       <View style={styles.inputRow}>
         {!editingMessage && (
           <TouchableOpacity style={styles.attachBtn} onPress={() => setAttachMenuVisible(true)}>
-            <Ionicons name="add" size={26} color="#324F40" />
+            <Ionicons name="add" size={26} color={UniLifeTheme.swatches.hex_324f40} />
           </TouchableOpacity>
         )}
         <TextInput
@@ -698,7 +699,7 @@ export default function ChatThread() {
                     opt.onPress();
                   }}
                 >
-                  <Ionicons name={opt.icon} size={20} color={opt.danger ? "#EF3340" : "#324F40"} />
+                  <Ionicons name={opt.icon} size={20} color={opt.danger ? UniLifeTheme.swatches.hex_ef3340 : UniLifeTheme.swatches.hex_324f40} />
                   <Text style={[styles.menuItemText, opt.danger && styles.menuItemDanger]}>{opt.label}</Text>
                 </TouchableOpacity>
               ))}
@@ -713,11 +714,11 @@ export default function ChatThread() {
             <View style={styles.sheetHandle} />
             <Text style={styles.sheetTitle}>Enviar archivo</Text>
             <View style={styles.sheetOptions}>
-              <AttachOption icon="images" label="Galería" color="#324F40" onPress={pickFromGallery} />
+              <AttachOption icon="images" label="Galería" color={UniLifeTheme.swatches.hex_324f40} onPress={pickFromGallery} />
               {Platform.OS !== "web" && (
-                <AttachOption icon="camera" label="Cámara" color="#1B4079" onPress={takeWithCamera} />
+                <AttachOption icon="camera" label="Cámara" color={UniLifeTheme.swatches.hex_244a38} onPress={takeWithCamera} />
               )}
-              <AttachOption icon="document" label="Documento" color="#3b7dd8" onPress={pickDocument} />
+              <AttachOption icon="document" label="Documento" color={UniLifeTheme.swatches.hex_3b7dd8} onPress={pickDocument} />
             </View>
             <Text style={styles.sheetHint}>Fotos, videos y archivos de hasta 50 MB</Text>
           </Pressable>
@@ -737,10 +738,10 @@ export default function ChatThread() {
               style={styles.viewerButton}
               onPress={() => viewer && openFile({ attachment_path: viewer.path, attachment_name: viewer.name })}
             >
-              <Ionicons name="download-outline" size={24} color="#fff" />
+              <Ionicons name="download-outline" size={24} color={UniLifeTheme.swatches.hex_fff} />
             </TouchableOpacity>
             <TouchableOpacity style={styles.viewerButton} onPress={() => setViewer(null)}>
-              <Ionicons name="close" size={26} color="#fff" />
+              <Ionicons name="close" size={26} color={UniLifeTheme.swatches.hex_fff} />
             </TouchableOpacity>
           </View>
         </View>
@@ -796,7 +797,7 @@ function AttachOption({
   return (
     <TouchableOpacity style={styles.sheetOption} onPress={onPress}>
       <View style={[styles.sheetOptionIcon, { backgroundColor: color }]}>
-        <Ionicons name={icon} size={26} color="#fff" />
+        <Ionicons name={icon} size={26} color={UniLifeTheme.swatches.hex_fff} />
       </View>
       <Text style={styles.sheetOptionLabel}>{label}</Text>
     </TouchableOpacity>
@@ -812,10 +813,10 @@ function ChatVideo({ url }: { url: string }) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F4F5F0' },
+  container: { flex: 1, backgroundColor: UniLifeTheme.light.background },
   loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   header: {
-    backgroundColor: '#1B4079',
+    backgroundColor: UniLifeTheme.swatches.hex_244a38,
     padding: 15,
     paddingTop: 50,
     flexDirection: 'row',
@@ -823,88 +824,88 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   backButton: { paddingHorizontal: 5 },
-  backText: { color: '#FFFFFF', fontSize: 24 },
+  backText: { color: UniLifeTheme.swatches.hex_ffffff, fontSize: 24 },
   headerCenter: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
   headerAvatar: { width: 32, height: 32, borderRadius: 16, marginRight: 8 },
-  headerTitle: { color: '#FFFFFF', fontSize: 18, fontWeight: 'bold', textAlign: 'center' },
+  headerTitle: { color: UniLifeTheme.swatches.hex_ffffff, fontSize: 18, fontWeight: 'bold', textAlign: 'center' },
   headerRight: { width: 30 },
   messageWrapper: { flexDirection: 'row', alignItems: 'flex-end', marginHorizontal: 10, marginTop: 8 },
   ownWrapper: { justifyContent: 'flex-end' },
   otherWrapper: { justifyContent: 'flex-start' },
   bubbleAvatar: { width: 26, height: 26, borderRadius: 13, marginRight: 6 },
-  messageRow: { padding: 12, borderRadius: 12, maxWidth: '80%' },
-  ownMessage: { alignSelf: 'flex-end', backgroundColor: '#324F40' },
-  otherMessage: { alignSelf: 'flex-start', backgroundColor: '#e5e7eb' },
+  messageRow: { padding: 12, borderRadius: 18, maxWidth: '80%' },
+  ownMessage: { alignSelf: 'flex-end', backgroundColor: UniLifeTheme.brand.primary, borderBottomRightRadius: 6 },
+  otherMessage: { alignSelf: 'flex-start', backgroundColor: UniLifeTheme.swatches.hex_e8f0e9, borderBottomLeftRadius: 6 },
   attachmentRow: { padding: 4 },
   uploadingRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  messageText: { color: '#fff' },
-  textDark: { color: '#1f2937' },
-  textMuted: { color: '#6b7280' },
+  messageText: { color: UniLifeTheme.swatches.hex_fff },
+  textDark: { color: UniLifeTheme.swatches.hex_1f2937 },
+  textMuted: { color: UniLifeTheme.swatches.hex_6b7280 },
   caption: { paddingHorizontal: 8 },
-  messageTime: { fontSize: 10, color: '#ddd', marginTop: 6, paddingBottom: 2 },
-  mediaImage: { width: 220, height: 220, borderRadius: 10, backgroundColor: '#1f2937' },
+  messageTime: { fontSize: 10, color: UniLifeTheme.swatches.hex_ddd, marginTop: 6, paddingBottom: 2 },
+  mediaImage: { width: 220, height: 220, borderRadius: 10, backgroundColor: UniLifeTheme.swatches.hex_1f2937 },
   mediaLoading: { justifyContent: 'center', alignItems: 'center' },
-  videoTile: { justifyContent: 'center', alignItems: 'center', backgroundColor: '#1B4079', height: 160 },
+  videoTile: { justifyContent: 'center', alignItems: 'center', backgroundColor: UniLifeTheme.swatches.hex_244a38, height: 160 },
   playCircle: {
     width: 56,
     height: 56,
     borderRadius: 28,
-    backgroundColor: 'rgba(255,255,255,0.92)',
+    backgroundColor: UniLifeTheme.swatches.rgba_rgba_255_255_255_0_92,
     justifyContent: 'center',
     alignItems: 'center',
     paddingLeft: 4,
   },
   videoLabel: { position: 'absolute', left: 10, bottom: 8, flexDirection: 'row', alignItems: 'center', gap: 4 },
-  videoLabelText: { color: '#fff', fontSize: 12, fontWeight: '600' },
+  videoLabelText: { color: UniLifeTheme.swatches.hex_fff, fontSize: 12, fontWeight: '600' },
   fileCard: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, borderRadius: 10, minWidth: 200 },
-  fileCardMine: { backgroundColor: 'rgba(255,255,255,0.12)' },
-  fileCardOther: { backgroundColor: '#fff' },
+  fileCardMine: { backgroundColor: UniLifeTheme.swatches.rgba_rgba_255_255_255_0_12 },
+  fileCardOther: { backgroundColor: UniLifeTheme.swatches.hex_fff },
   fileIcon: { width: 40, height: 40, borderRadius: 10, justifyContent: 'center', alignItems: 'center' },
-  fileIconMine: { backgroundColor: '#fff' },
-  fileIconOther: { backgroundColor: '#324F40' },
-  fileName: { color: '#fff', fontWeight: '700' },
-  fileMeta: { color: '#ddd', fontSize: 11, marginTop: 2 },
+  fileIconMine: { backgroundColor: UniLifeTheme.swatches.hex_fff },
+  fileIconOther: { backgroundColor: UniLifeTheme.swatches.hex_324f40 },
+  fileName: { color: UniLifeTheme.swatches.hex_fff, fontWeight: '700' },
+  fileMeta: { color: UniLifeTheme.swatches.hex_ddd, fontSize: 11, marginTop: 2 },
   ideasBox: { alignItems: 'center', paddingHorizontal: 20, paddingTop: 40, gap: 10 },
-  ideasTitle: { color: '#64748b', fontSize: 14, textAlign: 'center' },
-  ideasBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#324F40', paddingHorizontal: 16, paddingVertical: 10, borderRadius: 999 },
-  ideasBtnText: { color: '#fff', fontWeight: '700', fontSize: 14 },
-  ideasHint: { color: '#64748b', fontSize: 13 },
-  ideaChip: { alignSelf: 'stretch', backgroundColor: '#fff', borderWidth: 1, borderColor: '#dfe5dc', borderRadius: 14, padding: 12 },
-  ideaText: { color: '#1e293b', fontSize: 14, lineHeight: 20 },
+  ideasTitle: { color: UniLifeTheme.swatches.hex_64748b, fontSize: 14, textAlign: 'center' },
+  ideasBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: UniLifeTheme.swatches.hex_324f40, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 999 },
+  ideasBtnText: { color: UniLifeTheme.swatches.hex_fff, fontWeight: '700', fontSize: 14 },
+  ideasHint: { color: UniLifeTheme.swatches.hex_64748b, fontSize: 13 },
+  ideaChip: { alignSelf: 'stretch', backgroundColor: UniLifeTheme.swatches.hex_fff, borderWidth: 1, borderColor: UniLifeTheme.swatches.hex_dfe5dc, borderRadius: 14, padding: 12 },
+  ideaText: { color: UniLifeTheme.swatches.hex_1e293b, fontSize: 14, lineHeight: 20 },
   ideasOtra: { flexDirection: 'row', alignItems: 'center', gap: 6, padding: 6 },
-  ideasOtraText: { color: '#324F40', fontWeight: '600', fontSize: 13 },
-  ideasError: { color: '#b91c1c', fontSize: 13, textAlign: 'center' },
-  inputRow: { flexDirection: 'row', alignItems: 'center', padding: 8, borderTopWidth: 1, borderColor: '#e5e7eb', backgroundColor: '#fff' },
+  ideasOtraText: { color: UniLifeTheme.swatches.hex_324f40, fontWeight: '600', fontSize: 13 },
+  ideasError: { color: UniLifeTheme.swatches.hex_b91c1c, fontSize: 13, textAlign: 'center' },
+  inputRow: { flexDirection: 'row', alignItems: 'center', padding: 10, borderTopWidth: 1, borderColor: UniLifeTheme.swatches.hex_e5e7eb, backgroundColor: UniLifeTheme.swatches.hex_fff },
   attachBtn: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: '#eef3e3',
+    backgroundColor: UniLifeTheme.swatches.hex_eef3e3,
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 8,
   },
-  input: { flex: 1, padding: 10, borderRadius: 8, backgroundColor: '#f1f5f9' },
-  sendBtn: { marginLeft: 8, backgroundColor: '#324F40', paddingHorizontal: 12, alignSelf: 'stretch', justifyContent: 'center', borderRadius: 8 },
-  sendText: { color: '#fff', fontWeight: '700' },
-  sheetOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)', justifyContent: 'flex-end' },
+  input: { flex: 1, paddingHorizontal: 14, paddingVertical: 11, borderRadius: 999, backgroundColor: UniLifeTheme.swatches.hex_f1f5f9 },
+  sendBtn: { marginLeft: 8, backgroundColor: UniLifeTheme.swatches.hex_324f40, paddingHorizontal: 12, alignSelf: 'stretch', justifyContent: 'center', borderRadius: 8 },
+  sendText: { color: UniLifeTheme.swatches.hex_fff, fontWeight: '700' },
+  sheetOverlay: { flex: 1, backgroundColor: UniLifeTheme.swatches.rgba_rgba_0_0_0_0_35, justifyContent: 'flex-end' },
   sheet: {
-    backgroundColor: '#fff',
+    backgroundColor: UniLifeTheme.swatches.hex_fff,
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     paddingHorizontal: 20,
     paddingTop: 10,
     paddingBottom: 30,
     borderTopWidth: 4,
-    borderTopColor: '#324F40',
+    borderTopColor: UniLifeTheme.swatches.hex_324f40,
   },
-  sheetHandle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: '#d1d5db', marginBottom: 12 },
-  sheetTitle: { fontSize: 18, fontWeight: 'bold', color: '#1B4079', marginBottom: 16 },
+  sheetHandle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: UniLifeTheme.swatches.hex_d1d5db, marginBottom: 12 },
+  sheetTitle: { fontSize: 18, fontWeight: 'bold', color: UniLifeTheme.swatches.hex_244a38, marginBottom: 16 },
   sheetOptions: { flexDirection: 'row', justifyContent: 'space-around' },
   sheetOption: { alignItems: 'center', gap: 8 },
   sheetOptionIcon: { width: 60, height: 60, borderRadius: 30, justifyContent: 'center', alignItems: 'center' },
-  sheetOptionLabel: { color: '#1f2937', fontWeight: '600' },
-  sheetHint: { textAlign: 'center', color: '#6b7280', fontSize: 12, marginTop: 18 },
+  sheetOptionLabel: { color: UniLifeTheme.swatches.hex_1f2937, fontWeight: '600' },
+  sheetHint: { textAlign: 'center', color: UniLifeTheme.swatches.hex_6b7280, fontSize: 12, marginTop: 18 },
   dotsButton: {
     width: 30,
     height: 30,
@@ -913,50 +914,50 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginHorizontal: 4,
     alignSelf: 'center',
-    backgroundColor: '#fff',
+    backgroundColor: UniLifeTheme.swatches.hex_fff,
     borderWidth: 1,
-    borderColor: '#e5e7eb',
+    borderColor: UniLifeTheme.swatches.hex_e5e7eb,
   },
   dotsVisible: { opacity: 1 },
   dotsHidden: { opacity: 0 },
   menuOverlayWeb: { justifyContent: 'center', alignItems: 'center' },
   menuCard: {
-    backgroundColor: '#fff',
+    backgroundColor: UniLifeTheme.swatches.hex_fff,
     borderRadius: 14,
     paddingVertical: 8,
     width: 260,
     borderTopWidth: 4,
-    borderTopColor: '#324F40',
-    shadowColor: '#000',
+    borderTopColor: UniLifeTheme.swatches.hex_324f40,
+    shadowColor: UniLifeTheme.swatches.hex_000,
     shadowOpacity: 0.15,
     shadowRadius: 16,
     shadowOffset: { width: 0, height: 6 },
   },
-  menuPreview: { color: '#6b7280', fontSize: 12, paddingHorizontal: 16, paddingTop: 6, paddingBottom: 8 },
+  menuPreview: { color: UniLifeTheme.swatches.hex_6b7280, fontSize: 12, paddingHorizontal: 16, paddingTop: 6, paddingBottom: 8 },
   menuItem: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
-  menuItemText: { fontSize: 15, color: '#1f2937', fontWeight: '600' },
-  menuItemDanger: { color: '#EF3340' },
+  menuItemText: { fontSize: 15, color: UniLifeTheme.swatches.hex_1f2937, fontWeight: '600' },
+  menuItemDanger: { color: UniLifeTheme.swatches.hex_ef3340 },
   editBanner: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    backgroundColor: '#eef3e3',
+    backgroundColor: UniLifeTheme.swatches.hex_eef3e3,
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderLeftWidth: 4,
-    borderLeftColor: '#324F40',
+    borderLeftColor: UniLifeTheme.swatches.hex_324f40,
   },
-  editBannerTitle: { color: '#324F40', fontWeight: '700', fontSize: 13 },
-  editBannerText: { color: '#6b7280', fontSize: 12 },
+  editBannerTitle: { color: UniLifeTheme.swatches.hex_324f40, fontWeight: '700', fontSize: 13 },
+  editBannerText: { color: UniLifeTheme.swatches.hex_6b7280, fontSize: 12 },
   editBannerClose: { padding: 4 },
-  viewerContainer: { flex: 1, backgroundColor: '#000', justifyContent: 'center', alignItems: 'center' },
+  viewerContainer: { flex: 1, backgroundColor: UniLifeTheme.swatches.hex_000, justifyContent: 'center', alignItems: 'center' },
   viewerMedia: { width: '100%', height: '100%' },
   viewerTopBar: { position: 'absolute', top: 45, right: 15, flexDirection: 'row', gap: 10 },
   viewerButton: {
     width: 42,
     height: 42,
     borderRadius: 21,
-    backgroundColor: 'rgba(255,255,255,0.18)',
+    backgroundColor: UniLifeTheme.swatches.rgba_rgba_255_255_255_0_18,
     justifyContent: 'center',
     alignItems: 'center',
   },

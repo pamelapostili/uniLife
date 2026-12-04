@@ -9,21 +9,32 @@ import {
     Pressable,
     ScrollView,
     StyleSheet,
+    Switch,
     Text,
     TextInput,
     TouchableOpacity,
     View,
-} from "react-native";
+    useWindowDimensions} from "react-native";
 import AppAlert, { type AppAlertType } from "../components/AppAlert";
+import PageFooter from "../components/PageFooter";
+import { useMainColumnCardStyle } from "../components/pageCard";
+import { UniLifeTheme } from "../constants/theme";
 import { CATEGORIAS } from "../lib/categorias";
 import { INTERESES } from "../lib/intereses";
 import { validarContrasena } from "../lib/password";
 import { supabase } from "../lib/supabase";
 import { useUser } from "../lib/user-context";
+import { useThemePreference } from "../lib/theme-preference";
+import { esAdminProfesores } from "../lib/profesores";
 
 export default function PerfilScreen() {
   const { user, profile, loading, signOut, refreshProfile } = useUser();
   const router = useRouter();
+  const { scheme, setScheme } = useThemePreference();
+  const dark = scheme === "dark";
+  const palette = dark ? UniLifeTheme.dark : UniLifeTheme.light;
+  const mainColumnCardStyle = useMainColumnCardStyle(palette);
+  const wide = useWindowDimensions().width >= 700;
 
   const [editVisible, setEditVisible] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
@@ -38,6 +49,7 @@ export default function PerfilScreen() {
   const [confirmNewPassword, setConfirmNewPassword] = useState("");
   const [changingPassword, setChangingPassword] = useState(false);
   const [alertInfo, setAlertInfo] = useState<{ title: string; message?: string; type: AppAlertType } | null>(null);
+  const [adminProfesores, setAdminProfesores] = useState(false);
 
   function showAlert(title: string, message?: string, type: AppAlertType = "error") {
     setAlertInfo({ title, message, type });
@@ -48,6 +60,18 @@ export default function PerfilScreen() {
       router.replace("/login");
     }
   }, [loading, user]);
+
+  useEffect(() => {
+    let active = true;
+    if (!user) {
+      setAdminProfesores(false);
+      return () => { active = false; };
+    }
+    void esAdminProfesores(user.id)
+      .then((isAdmin) => { if (active) setAdminProfesores(isAdmin); })
+      .catch(() => { if (active) setAdminProfesores(false); });
+    return () => { active = false; };
+  }, [user]);
 
   function openEdit() {
     setNombre(profile?.full_name ?? "");
@@ -188,7 +212,7 @@ export default function PerfilScreen() {
   if (loading || !user) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#324F40" />
+        <ActivityIndicator size="large" color={UniLifeTheme.swatches.hex_324f40} />
       </View>
     );
   }
@@ -197,13 +221,13 @@ export default function PerfilScreen() {
   const misGrupos = CATEGORIAS.filter((c) => intereses.includes(c.titulo));
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <View style={styles.headerCard}>
+    <ScrollView style={[styles.container, mainColumnCardStyle]} contentContainerStyle={styles.content}>
+      <View style={[styles.headerCard, wide && styles.headerCardWide, { backgroundColor: palette.surface, borderColor: palette.border }]}>
         <TouchableOpacity style={styles.menuButton} onPress={() => setMenuVisible(true)} hitSlop={10}>
-          <Ionicons name="ellipsis-vertical" size={22} color="#334155" />
+          <Ionicons name="ellipsis-vertical" size={22} color={UniLifeTheme.swatches.hex_334155} />
         </TouchableOpacity>
 
-        <TouchableOpacity onPress={cambiarFoto} disabled={uploadingPhoto} style={styles.avatarWrap}>
+        <TouchableOpacity onPress={cambiarFoto} disabled={uploadingPhoto} style={[styles.avatarWrap, wide && styles.avatarWrapWide]} accessibilityRole="button" accessibilityLabel="Cambiar foto de perfil">
           <Image
             source={{
               uri:
@@ -214,31 +238,47 @@ export default function PerfilScreen() {
             }}
             style={styles.avatar}
           />
-          <View style={styles.avatarEditBadge}>
+          <View style={[styles.avatarEditBadge, { borderColor: palette.surface }]}>
             {uploadingPhoto ? (
-              <ActivityIndicator size="small" color="#fff" />
+              <ActivityIndicator size="small" color={UniLifeTheme.swatches.hex_fff} />
             ) : (
-              <Ionicons name="camera" size={16} color="#fff" />
+              <Ionicons name="camera" size={16} color={UniLifeTheme.swatches.hex_fff} />
             )}
           </View>
         </TouchableOpacity>
 
-        <View style={styles.headerInfo}>
-          <Text style={styles.name}>{profile?.full_name ?? user.email?.split("@")[0]}</Text>
-          <Text style={styles.emailText}>{user.email}</Text>
-          <Text style={styles.bio}>
+        <View style={[styles.headerInfo, wide && styles.headerInfoWide]}>
+          <Text style={styles.profileKicker}>PERFIL DE ESTUDIANTE</Text>
+          <Text style={[styles.name, { color: palette.text }]}>{profile?.full_name ?? user.email?.split("@")[0]}</Text>
+          <Text style={[styles.emailText, { color: palette.textMuted }]}>{user.email}</Text>
+          <Text style={[styles.bio, wide && styles.bioWide, { color: palette.textMuted }]}>
             {profile?.bio ?? "Actualiza tu biografía para que otros te conozcan mejor."}
           </Text>
 
-          <TouchableOpacity style={styles.button} onPress={openEdit}>
-            <Ionicons name="create-outline" size={18} color="#fff" />
+          <TouchableOpacity style={styles.button} onPress={openEdit} accessibilityRole="button" accessibilityLabel="Editar perfil">
+            <Ionicons name="create-outline" size={18} color={UniLifeTheme.swatches.hex_fff} />
             <Text style={styles.buttonText}>Editar perfil</Text>
           </TouchableOpacity>
         </View>
       </View>
 
-      <View style={styles.sectionCard}>
-        <Text style={styles.sectionTitle}>Mis grupos</Text>
+      <View style={[styles.sectionCard, styles.appearanceCard, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+        <View style={styles.appearanceCopy}>
+          <Text style={[styles.sectionTitle, { color: palette.text, marginBottom: 4 }]}>Apariencia</Text>
+          <Text style={{ color: palette.textMuted, fontSize: 13 }}>Usar modo oscuro</Text>
+        </View>
+        <Switch
+          value={dark}
+          onValueChange={(enabled) => { void setScheme(enabled ? "dark" : "light"); }}
+          trackColor={{ false: palette.border, true: UniLifeTheme.brand.secondary }}
+          thumbColor={palette.surface}
+          accessibilityLabel="Activar modo oscuro"
+        />
+      </View>
+
+      <View style={[styles.infoSections, wide && styles.infoSectionsWide]}>
+      <View style={[styles.sectionCard, wide && styles.sectionCardWide, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+        <Text style={[styles.sectionTitle, { color: palette.text }]}>Mis grupos</Text>
         {misGrupos.length > 0 ? (
           <View style={styles.tagsRow}>
             {misGrupos.map((item) => (
@@ -247,7 +287,7 @@ export default function PerfilScreen() {
                 style={[styles.tag, { backgroundColor: item.color }]}
                 onPress={() => router.push(`/grupo/${encodeURIComponent(item.titulo)}`)}
               >
-                <Ionicons name={item.icon as any} size={14} color="#fff" />
+                <Ionicons name={item.icon as any} size={14} color={UniLifeTheme.swatches.hex_fff} />
                 <Text style={[styles.tagText, styles.tagTextLight]}>{item.titulo}</Text>
               </TouchableOpacity>
             ))}
@@ -257,8 +297,8 @@ export default function PerfilScreen() {
         )}
       </View>
 
-      <View style={styles.sectionCard}>
-        <Text style={styles.sectionTitle}>Mis intereses</Text>
+      <View style={[styles.sectionCard, wide && styles.sectionCardWide, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+        <Text style={[styles.sectionTitle, { color: palette.text }]}>Mis intereses</Text>
         {intereses.length > 0 ? (
           <View style={styles.tagsRow}>
             {intereses.map((item) => (
@@ -268,8 +308,9 @@ export default function PerfilScreen() {
             ))}
           </View>
         ) : (
-          <Text style={styles.emptyText}>Aún no agregas intereses. Toca "Editar perfil" para añadirlos.</Text>
+          <Text style={styles.emptyText}>Aún no agregas intereses. Toca &quot;Editar perfil&quot; para añadirlos.</Text>
         )}
+      </View>
       </View>
 
       <Modal visible={editVisible} animationType="fade" transparent onRequestClose={() => setEditVisible(false)}>
@@ -317,10 +358,10 @@ export default function PerfilScreen() {
 
               <TouchableOpacity style={styles.guardarBtn} onPress={guardarPerfil} disabled={savingProfile}>
                 {savingProfile ? (
-                  <ActivityIndicator color="#fff" />
+                  <ActivityIndicator color={UniLifeTheme.swatches.hex_fff} />
                 ) : (
                   <>
-                    <Ionicons name="checkmark" size={18} color="white" />
+                    <Ionicons name="checkmark" size={18} color={UniLifeTheme.brand.onPrimary} />
                     <Text style={styles.guardarTexto}>Guardar</Text>
                   </>
                 )}
@@ -336,9 +377,22 @@ export default function PerfilScreen() {
             <Text style={styles.menuTitle}>Configuración</Text>
 
             <View style={styles.menuEmailRow}>
-              <Ionicons name="mail-outline" size={18} color="#64748b" />
+              <Ionicons name="mail-outline" size={18} color={UniLifeTheme.swatches.hex_64748b} />
               <Text style={styles.menuEmailText}>{user.email}</Text>
             </View>
+
+            {adminProfesores && (
+              <TouchableOpacity
+                style={styles.menuItem}
+                onPress={() => {
+                  setMenuVisible(false);
+                  router.push("/profesores-admin");
+                }}
+              >
+                <Ionicons name="school-outline" size={20} color={UniLifeTheme.swatches.hex_334155} />
+                <Text style={styles.menuItemText}>Administrar profesores</Text>
+              </TouchableOpacity>
+            )}
 
             <TouchableOpacity
               style={styles.menuItem}
@@ -347,7 +401,7 @@ export default function PerfilScreen() {
                 openEdit();
               }}
             >
-              <Ionicons name="create-outline" size={20} color="#334155" />
+              <Ionicons name="create-outline" size={20} color={UniLifeTheme.swatches.hex_334155} />
               <Text style={styles.menuItemText}>Editar perfil</Text>
             </TouchableOpacity>
 
@@ -360,7 +414,7 @@ export default function PerfilScreen() {
                 setPasswordVisible(true);
               }}
             >
-              <Ionicons name="lock-closed-outline" size={20} color="#334155" />
+              <Ionicons name="lock-closed-outline" size={20} color={UniLifeTheme.swatches.hex_334155} />
               <Text style={styles.menuItemText}>Cambiar contraseña</Text>
             </TouchableOpacity>
 
@@ -371,7 +425,7 @@ export default function PerfilScreen() {
                 signOut();
               }}
             >
-              <Ionicons name="log-out-outline" size={20} color="#EF3340" />
+              <Ionicons name="log-out-outline" size={20} color={UniLifeTheme.swatches.hex_ef3340} />
               <Text style={[styles.menuItemText, styles.menuItemTextDanger]}>Cerrar sesión</Text>
             </TouchableOpacity>
           </Pressable>
@@ -410,10 +464,10 @@ export default function PerfilScreen() {
 
               <TouchableOpacity style={styles.guardarBtn} onPress={cambiarContrasena} disabled={changingPassword}>
                 {changingPassword ? (
-                  <ActivityIndicator color="#fff" />
+                  <ActivityIndicator color={UniLifeTheme.swatches.hex_fff} />
                 ) : (
                   <>
-                    <Ionicons name="checkmark" size={18} color="white" />
+                    <Ionicons name="checkmark" size={18} color={UniLifeTheme.brand.onPrimary} />
                     <Text style={styles.guardarTexto}>Guardar</Text>
                   </>
                 )}
@@ -430,6 +484,7 @@ export default function PerfilScreen() {
         message={alertInfo?.message}
         onClose={() => setAlertInfo(null)}
       />
+      <PageFooter />
     </ScrollView>
   );
 }
@@ -437,7 +492,7 @@ export default function PerfilScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F4F5F0",
+    backgroundColor: UniLifeTheme.light.background,
   },
   loadingContainer: {
     flex: 1,
@@ -445,24 +500,23 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   content: {
-    padding: 16,
+    padding: UniLifeTheme.space.x4,
     paddingBottom: 32,
     width: "100%",
-    maxWidth: 720,
+    maxWidth: 900,
     alignSelf: "center",
   },
   headerCard: {
-    backgroundColor: "#fff",
-    borderRadius: 20,
+    backgroundColor: UniLifeTheme.light.surface,
+    borderRadius: UniLifeTheme.radius.large,
     padding: 20,
-    marginBottom: 16,
+    marginBottom: UniLifeTheme.space.x4,
     position: "relative",
-    shadowColor: "#000",
-    shadowOpacity: 0.08,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 3,
+    borderWidth: 1,
+    borderColor: UniLifeTheme.light.border,
+    ...UniLifeTheme.shadow.card,
   },
+  headerCardWide: { flexDirection: "row", alignItems: "center", gap: 26, padding: 28 },
   menuButton: {
     position: "absolute",
     top: 14,
@@ -471,7 +525,7 @@ const styles = StyleSheet.create({
     padding: 6,
   },
   emailText: {
-    color: "#64748b",
+    color: UniLifeTheme.swatches.hex_64748b,
     fontSize: 13,
     marginTop: 2,
   },
@@ -479,11 +533,16 @@ const styles = StyleSheet.create({
     alignSelf: "center",
     marginBottom: 12,
     position: "relative",
+    borderWidth: 3,
+    borderColor: UniLifeTheme.brand.secondary,
+    borderRadius: 62,
+    padding: 3,
   },
+  avatarWrapWide: { marginBottom: 0 },
   avatar: {
-    width: 90,
-    height: 90,
-    borderRadius: 45,
+    width: 108,
+    height: 108,
+    borderRadius: 54,
   },
   avatarEditBadge: {
     position: "absolute",
@@ -492,61 +551,69 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: "#324F40",
+    backgroundColor: UniLifeTheme.brand.primary,
     justifyContent: "center",
     alignItems: "center",
     borderWidth: 2,
-    borderColor: "#fff",
+    borderColor: UniLifeTheme.swatches.hex_fff,
   },
   headerInfo: {
     alignItems: "center",
+    flex: 1,
   },
+  headerInfoWide: { alignItems: "flex-start" },
+  profileKicker: { color: UniLifeTheme.brand.primary, fontSize: 10, letterSpacing: 1.15, fontWeight: "800", marginBottom: 5 },
   name: {
-    fontSize: 22,
-    fontWeight: "700",
-    color: "#111827",
+    fontSize: 25,
+    fontWeight: "800",
+    color: UniLifeTheme.light.text,
   },
   role: {
-    color: "#64748b",
+    color: UniLifeTheme.swatches.hex_64748b,
     marginTop: 4,
     fontSize: 14,
   },
   bio: {
-    color: "#475569",
+    color: UniLifeTheme.light.textMuted,
     marginTop: 8,
     textAlign: "center",
     lineHeight: 20,
   },
+  bioWide: { textAlign: "left" },
   button: {
     marginTop: 14,
-    backgroundColor: "#324F40",
+    backgroundColor: UniLifeTheme.brand.primary,
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: 14,
     paddingVertical: 10,
-    borderRadius: 999,
+    borderRadius: UniLifeTheme.radius.pill,
+    minHeight: 44,
   },
   buttonText: {
-    color: "#fff",
+    color: UniLifeTheme.swatches.hex_fff,
     fontWeight: "600",
     marginLeft: 6,
   },
   sectionCard: {
-    backgroundColor: "#fff",
-    borderRadius: 16,
+    backgroundColor: UniLifeTheme.light.surface,
+    borderRadius: UniLifeTheme.radius.medium,
     padding: 16,
-    marginBottom: 14,
-    shadowColor: "#000",
-    shadowOpacity: 0.04,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 2,
+    marginBottom: UniLifeTheme.space.x4,
+    borderWidth: 1,
+    borderColor: UniLifeTheme.light.border,
+    ...UniLifeTheme.shadow.card,
   },
+  infoSections: { width: "100%" },
+  infoSectionsWide: { flexDirection: "row", alignItems: "stretch", justifyContent: "space-between", gap: 14 },
+  sectionCardWide: { flex: 1 },
+  appearanceCard: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  appearanceCopy: { flex: 1 },
   sectionTitle: {
     fontSize: 16,
     fontWeight: "700",
     marginBottom: 10,
-    color: "#111827",
+    color: UniLifeTheme.light.text,
   },
   tagsRow: {
     flexDirection: "row",
@@ -555,7 +622,7 @@ const styles = StyleSheet.create({
   tag: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#DCE7E1",
+    backgroundColor: UniLifeTheme.swatches.hex_e8f0e9,
     borderRadius: 999,
     paddingHorizontal: 12,
     paddingVertical: 8,
@@ -563,11 +630,11 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   tagText: {
-    color: "#4b5563",
+    color: UniLifeTheme.brand.primaryDark,
     fontWeight: "600",
   },
   tagTextLight: {
-    color: "#fff",
+    color: UniLifeTheme.swatches.hex_fff,
     marginLeft: 6,
   },
   statsRow: {
@@ -576,7 +643,7 @@ const styles = StyleSheet.create({
   },
   statBox: {
     flex: 1,
-    backgroundColor: "#f8fafc",
+    backgroundColor: UniLifeTheme.swatches.hex_f8fafc,
     borderRadius: 12,
     padding: 12,
     marginHorizontal: 4,
@@ -585,11 +652,11 @@ const styles = StyleSheet.create({
   statValue: {
     fontSize: 18,
     fontWeight: "700",
-    color: "#111827",
+    color: UniLifeTheme.swatches.hex_111827,
   },
   statLabel: {
     marginTop: 4,
-    color: "#64748b",
+    color: UniLifeTheme.swatches.hex_64748b,
     fontSize: 12,
   },
   activityItem: {
@@ -599,44 +666,45 @@ const styles = StyleSheet.create({
   },
   activityText: {
     marginLeft: 8,
-    color: "#334155",
+    color: UniLifeTheme.swatches.hex_334155,
   },
   buttonSecondary: {
-    backgroundColor: "#94a3b8",
+    backgroundColor: UniLifeTheme.swatches.hex_94a3b8,
   },
   emptyText: {
-    color: "#94a3b8",
+    color: UniLifeTheme.swatches.hex_94a3b8,
     fontSize: 13,
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.45)",
+    backgroundColor: UniLifeTheme.swatches.rgba_rgba_0_0_0_0_45,
     justifyContent: "center",
     alignItems: "center",
   },
   modalContainer: {
     width: "85%",
-    backgroundColor: "#fff",
-    borderRadius: 18,
+    backgroundColor: UniLifeTheme.light.surface,
+    borderRadius: UniLifeTheme.radius.large,
     padding: 20,
+    maxWidth: 520,
   },
   modalTitle: {
     fontSize: 20,
     fontWeight: "700",
     textAlign: "center",
     marginBottom: 16,
-    color: "#334155",
+    color: UniLifeTheme.swatches.hex_334155,
   },
   modalInput: {
     borderWidth: 1,
-    borderColor: "#E2E8F0",
+    borderColor: UniLifeTheme.swatches.hex_e2e8f0,
     borderRadius: 10,
     padding: 12,
     marginBottom: 12,
   },
   modalDescription: {
     borderWidth: 1,
-    borderColor: "#E2E8F0",
+    borderColor: UniLifeTheme.swatches.hex_e2e8f0,
     borderRadius: 10,
     padding: 12,
     height: 80,
@@ -645,7 +713,7 @@ const styles = StyleSheet.create({
   },
   interesesLabel: {
     fontWeight: "600",
-    color: "#475569",
+    color: UniLifeTheme.swatches.hex_475569,
     marginBottom: 8,
   },
   interesesGrid: {
@@ -655,25 +723,25 @@ const styles = StyleSheet.create({
   },
   interesChip: {
     borderWidth: 1,
-    borderColor: "#d1d5db",
+    borderColor: UniLifeTheme.swatches.hex_d1d5db,
     borderRadius: 20,
     paddingHorizontal: 12,
     paddingVertical: 7,
     marginRight: 8,
     marginBottom: 8,
-    backgroundColor: "#F8FAFC",
+    backgroundColor: UniLifeTheme.swatches.hex_f8fafc,
   },
   interesChipActivo: {
-    backgroundColor: "#324F40",
-    borderColor: "#324F40",
+    backgroundColor: UniLifeTheme.brand.primary,
+    borderColor: UniLifeTheme.brand.primary,
   },
   interesChipTexto: {
-    color: "#64748b",
+    color: UniLifeTheme.swatches.hex_64748b,
     fontWeight: "600",
     fontSize: 13,
   },
   interesChipTextoActivo: {
-    color: "#fff",
+    color: UniLifeTheme.swatches.hex_fff,
   },
   modalButtons: {
     flexDirection: "row",
@@ -684,19 +752,19 @@ const styles = StyleSheet.create({
     flex: 1,
     marginRight: 8,
     borderWidth: 1,
-    borderColor: "#CBD5E1",
+    borderColor: UniLifeTheme.swatches.hex_cbd5e1,
     borderRadius: 10,
     paddingVertical: 12,
     alignItems: "center",
   },
   cancelarTexto: {
     fontWeight: "600",
-    color: "#475569",
+    color: UniLifeTheme.swatches.hex_475569,
   },
   guardarBtn: {
     flex: 1,
     marginLeft: 8,
-    backgroundColor: "#324F40",
+    backgroundColor: UniLifeTheme.swatches.hex_324f40,
     borderRadius: 10,
     paddingVertical: 12,
     justifyContent: "center",
@@ -704,19 +772,19 @@ const styles = StyleSheet.create({
     flexDirection: "row",
   },
   guardarTexto: {
-    color: "white",
+    color: UniLifeTheme.brand.onPrimary,
     fontWeight: "700",
     marginLeft: 5,
   },
   passwordHint: {
     fontSize: 12,
-    color: "#64748b",
+    color: UniLifeTheme.swatches.hex_64748b,
     marginBottom: 12,
   },
   menuContainer: {
     width: "85%",
     maxWidth: 340,
-    backgroundColor: "#fff",
+    backgroundColor: UniLifeTheme.swatches.hex_fff,
     borderRadius: 18,
     paddingVertical: 10,
     paddingHorizontal: 8,
@@ -724,7 +792,7 @@ const styles = StyleSheet.create({
   menuTitle: {
     fontSize: 16,
     fontWeight: "700",
-    color: "#334155",
+    color: UniLifeTheme.swatches.hex_334155,
     paddingHorizontal: 12,
     paddingTop: 8,
     paddingBottom: 4,
@@ -736,11 +804,11 @@ const styles = StyleSheet.create({
     paddingBottom: 10,
     marginBottom: 4,
     borderBottomWidth: 1,
-    borderBottomColor: "#F1F5F9",
+    borderBottomColor: UniLifeTheme.swatches.hex_f1f5f9,
   },
   menuEmailText: {
     marginLeft: 8,
-    color: "#64748b",
+    color: UniLifeTheme.swatches.hex_64748b,
     fontSize: 13,
     flexShrink: 1,
   },
@@ -755,14 +823,14 @@ const styles = StyleSheet.create({
     marginLeft: 12,
     fontSize: 15,
     fontWeight: "600",
-    color: "#334155",
+    color: UniLifeTheme.swatches.hex_334155,
   },
   menuItemDanger: {
     marginTop: 4,
     borderTopWidth: 1,
-    borderTopColor: "#F1F5F9",
+    borderTopColor: UniLifeTheme.swatches.hex_f1f5f9,
   },
   menuItemTextDanger: {
-    color: "#EF3340",
+    color: UniLifeTheme.swatches.hex_ef3340,
   },
 });

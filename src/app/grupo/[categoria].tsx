@@ -1,3 +1,4 @@
+import { UniLifeTheme } from "@/constants/theme";
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
@@ -77,20 +78,20 @@ export default function GrupoScreen() {
   if (loading || fetching) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#324F40" />
+        <ActivityIndicator size="large" color={UniLifeTheme.swatches.hex_324f40} />
       </View>
     );
   }
 
   return (
     <View style={styles.container}>
-      <View style={[styles.header, { backgroundColor: info?.color ?? "#324F40" }]}>
+      <View style={[styles.header, { backgroundColor: info?.color ?? UniLifeTheme.swatches.hex_324f40 }]}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-          <Ionicons name="arrow-back" size={22} color="#fff" />
+          <Ionicons name="arrow-back" size={22} color={UniLifeTheme.swatches.hex_fff} />
         </TouchableOpacity>
 
         <View style={styles.headerIconWrap}>
-          <Ionicons name={(info?.icon as any) ?? "people-outline"} size={40} color="#fff" />
+          <Ionicons name={(info?.icon as any) ?? "people-outline"} size={40} color={UniLifeTheme.swatches.hex_fff} />
         </View>
         <Text style={styles.headerTitle}>{categoria}</Text>
         <Text style={styles.headerSubtitle}>
@@ -103,7 +104,7 @@ export default function GrupoScreen() {
           disabled={joining}
         >
           {joining ? (
-            <ActivityIndicator size="small" color={soyMiembro ? "#1B4079" : "#fff"} />
+            <ActivityIndicator size="small" color={soyMiembro ? UniLifeTheme.swatches.hex_244a38 : UniLifeTheme.swatches.hex_fff} />
           ) : (
             <Text style={[styles.joinButtonText, soyMiembro && styles.joinButtonTextActive]}>
               {soyMiembro ? "✓ Ya eres parte de este grupo" : "Unirme al grupo"}
@@ -138,7 +139,7 @@ export default function GrupoScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#F4F5F0" },
+  container: { flex: 1, backgroundColor: UniLifeTheme.light.background },
   loadingContainer: { flex: 1, justifyContent: "center", alignItems: "center" },
   header: {
     paddingTop: 50,
@@ -151,37 +152,37 @@ const styles = StyleSheet.create({
     width: 72,
     height: 72,
     borderRadius: 36,
-    backgroundColor: "rgba(255,255,255,0.25)",
+    backgroundColor: UniLifeTheme.swatches.rgba_rgba_255_255_255_0_25,
     justifyContent: "center",
     alignItems: "center",
     marginBottom: 10,
   },
-  headerTitle: { color: "#fff", fontSize: 24, fontWeight: "700" },
-  headerSubtitle: { color: "rgba(255,255,255,0.85)", marginTop: 4, marginBottom: 16 },
+  headerTitle: { color: UniLifeTheme.swatches.hex_fff, fontSize: 24, fontWeight: "700" },
+  headerSubtitle: { color: UniLifeTheme.swatches.rgba_rgba_255_255_255_0_85, marginTop: 4, marginBottom: 16 },
   joinButton: {
-    backgroundColor: "rgba(255,255,255,0.25)",
+    backgroundColor: UniLifeTheme.swatches.rgba_rgba_255_255_255_0_25,
     borderRadius: 999,
     paddingHorizontal: 20,
     paddingVertical: 12,
   },
-  joinButtonActive: { backgroundColor: "#fff" },
-  joinButtonText: { color: "#fff", fontWeight: "700" },
-  joinButtonTextActive: { color: "#1B4079" },
+  joinButtonActive: { backgroundColor: UniLifeTheme.swatches.hex_fff },
+  joinButtonText: { color: UniLifeTheme.swatches.hex_fff, fontWeight: "700" },
+  joinButtonTextActive: { color: UniLifeTheme.swatches.hex_244a38 },
   list: { padding: 18 },
-  emptyText: { textAlign: "center", color: "#999", marginTop: 30 },
+  emptyText: { textAlign: "center", color: UniLifeTheme.swatches.hex_999, marginTop: 30 },
   memberCard: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#fff",
+    backgroundColor: UniLifeTheme.swatches.hex_fff,
     borderRadius: 16,
     padding: 12,
     marginBottom: 10,
-    shadowColor: "#000",
+    shadowColor: UniLifeTheme.swatches.hex_000,
     shadowOpacity: 0.05,
     shadowRadius: 4,
     shadowOffset: { width: 0, height: 2 },
     elevation: 2,
   },
   memberAvatar: { width: 46, height: 46, borderRadius: 23 },
-  memberName: { flex: 1, marginLeft: 12, fontSize: 15, fontWeight: "600", color: "#1B4079" },
+  memberName: { flex: 1, marginLeft: 12, fontSize: 15, fontWeight: "600", color: UniLifeTheme.swatches.hex_244a38 },
 });

@@ -8,15 +8,17 @@
  *    llevan hash, así que nunca quedan desactualizados.
  *  - Imágenes (avatares, fotos de chat): se muestran desde caché y se
  *    actualizan en segundo plano.
- *  - API de Supabase (datos, login, tiempo real): nunca se guarda en caché.
+ *  - API de Supabase: solo se guarda la lectura pública del catálogo de
+ *    convenios de Empleo. Login, perfiles, favoritos, chats y realtime no.
  *
  * Al cambiar algo de este archivo, sube VERSION para que los usuarios reciban
  * el aviso de "nueva versión disponible".
  */
-const VERSION = "v1";
+const VERSION = "v2";
 const SHELL_CACHE = `unilife-shell-${VERSION}`;
 const STATIC_CACHE = `unilife-static-${VERSION}`;
 const IMAGE_CACHE = `unilife-img-${VERSION}`;
+const EMPLOYMENT_CACHE = `unilife-empleo-${VERSION}`;
 const MAX_IMAGES = 150;
 
 const SHELL = [
@@ -33,7 +35,7 @@ self.addEventListener("install", (event) => {
 });
 
 self.addEventListener("activate", (event) => {
-  const keep = [SHELL_CACHE, STATIC_CACHE, IMAGE_CACHE];
+  const keep = [SHELL_CACHE, STATIC_CACHE, IMAGE_CACHE, EMPLOYMENT_CACHE];
   event.waitUntil(
     caches
       .keys()
@@ -88,6 +90,17 @@ async function staleWhileRevalidate(request, cacheName) {
   return cached || network;
 }
 
+async function networkFirstCatalog(request) {
+  const cache = await caches.open(EMPLOYMENT_CACHE);
+  try {
+    const response = await fetch(request);
+    if (response.ok) await cache.put(request, response.clone());
+    return response;
+  } catch {
+    return (await cache.match(request)) || Response.error();
+  }
+}
+
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   if (request.method !== "GET") return;
@@ -108,6 +121,13 @@ self.addEventListener("fetch", (event) => {
   }
 
   // Imágenes externas: avatares (dicebear) y fotos guardadas en Supabase Storage.
+  const isEmploymentCatalog = url.hostname.endsWith(".supabase.co")
+    && url.pathname === "/rest/v1/convenios";
+  if (isEmploymentCatalog) {
+    event.respondWith(networkFirstCatalog(request));
+    return;
+  }
+
   const isImage = request.destination === "image";
   const isStorage = url.hostname.endsWith(".supabase.co") && url.pathname.includes("/storage/v1/object/public/");
   if (isImage || isStorage) {

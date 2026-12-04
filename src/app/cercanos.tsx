@@ -1,3 +1,4 @@
+import { useColorScheme } from "@/hooks/use-color-scheme";
 import { Ionicons } from "@expo/vector-icons";
 import * as Location from "expo-location";
 import { useRouter } from "expo-router";
@@ -13,7 +14,10 @@ import {
   Text,
   TouchableOpacity,
   View,
-} from "react-native";
+  useWindowDimensions} from "react-native";
+import { UniLifeTheme } from "../constants/theme";
+import PageFooter from "../components/PageFooter";
+import { pageCardStyle } from "../components/pageCard";
 import { distanceKm, formatDistance } from "../lib/geo";
 import { supabase } from "../lib/supabase";
 import { useUser } from "../lib/user-context";
@@ -37,13 +41,16 @@ function isRecentlyActive(updatedAt: string | null | undefined) {
 
 export default function CercanosScreen() {
   const { user, profile, loading: authLoading } = useUser();
+  const dark = useColorScheme() === "dark";
+  const palette = dark ? UniLifeTheme.dark : UniLifeTheme.light;
+  const desktop = useWindowDimensions().width >= 1100;
   const router = useRouter();
   const [location, setLocation] = useState<any>(null);
   const [errorMsg, setErrorMsg] = useState("");
   const [users, setUsers] = useState<NearbyUser[]>([]);
   const [region, setRegion] = useState({
-    latitude: -12.0464,
-    longitude: -77.0428,
+    latitude: 19.0414,
+    longitude: -98.2063,
     latitudeDelta: 0.05,
     longitudeDelta: 0.05,
   });
@@ -223,18 +230,19 @@ export default function CercanosScreen() {
   const pulseOpacity = pulseAnim.interpolate({ inputRange: [0, 1], outputRange: [0.55, 0] });
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, pageCardStyle(palette)]}>
       <View style={styles.topBar}>
-        <Text style={styles.title}>Personas cerca de ti</Text>
-        <TouchableOpacity style={styles.button} onPress={centerOnMe}>
-          <Ionicons name="locate" size={16} color="#fff" />
+        <View style={styles.headingCopy}><Text style={[styles.title, { color: palette.text }]}>Cercanos</Text><Text style={[styles.subtitle, { color: palette.textMuted }]}>Tu círculo de confianza en el campus</Text></View>
+        <TouchableOpacity style={styles.button} onPress={centerOnMe} accessibilityRole="button" accessibilityLabel="Centrar mapa en mi ubicación">
+          <Ionicons name="locate" size={16} color={UniLifeTheme.swatches.hex_fff} />
           <Text style={styles.buttonText}>Mi ubicación</Text>
         </TouchableOpacity>
       </View>
 
+      <View style={[styles.mapAndPeople, desktop && styles.mapAndPeopleWide]}>
       {loading || fetchingUsers ? (
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#324F40" />
+          <ActivityIndicator size="large" color={UniLifeTheme.brand.primary} />
           <Text style={styles.loadingText}>Cargando ubicación...</Text>
         </View>
       ) : errorMsg ? (
@@ -242,9 +250,9 @@ export default function CercanosScreen() {
           <Text style={styles.errorText}>{errorMsg}</Text>
         </View>
       ) : Platform.OS === "web" ? (
-        <View style={styles.webMapContainer}>
-          <Text style={styles.webMapInfo}>
-            Mapa web para visualizar usuarios cercanos. Usa la lista de abajo para ver a cada persona.
+        <View style={[styles.webMapContainer, desktop && styles.webMapContainerDesktop]}>
+          <Text style={[styles.webMapInfo, { color: palette.textMuted }]}>
+            Mapa web de personas con una conexión aceptada. Selecciona una tarjeta para centrar el mapa.
           </Text>
           <iframe
             title="Mapa de usuarios cercanos"
@@ -287,23 +295,23 @@ export default function CercanosScreen() {
         </MapView>
       ) : (
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#324F40" />
+          <ActivityIndicator size="large" color={UniLifeTheme.brand.primary} />
           <Text style={styles.loadingText}>Preparando el mapa...</Text>
         </View>
       )}
 
-      <View style={styles.carousel}>
+      <View style={[styles.carousel, desktop && styles.carouselWide, { backgroundColor: palette.surface, borderTopColor: palette.border, borderLeftColor: palette.border }]}>
         {nearbySorted.length === 0 ? (
-          <Text style={styles.carouselEmpty}>
-            Solo ves en el mapa a las personas con las que ya tienes un chat aceptado. Busca gente en "Nuevo chat" y
+          <Text style={[styles.carouselEmpty, { color: palette.textMuted }]}>
+            Solo ves en el mapa a las personas con las que ya tienes un chat aceptado. Busca gente en &quot;Nuevo chat&quot; y
             envía una solicitud para empezar.
           </Text>
         ) : (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.carouselContent}>
+          <ScrollView horizontal={!desktop} showsHorizontalScrollIndicator={false} contentContainerStyle={desktop ? styles.carouselStack : styles.carouselContent}>
             {nearbySorted.map((u) => (
               <TouchableOpacity
                 key={u.id}
-                style={styles.card}
+                style={[styles.card, desktop && styles.cardWide, { backgroundColor: palette.surfaceMuted, borderColor: palette.border }]}
                 activeOpacity={0.85}
                 onPress={() => goToRegion(u.coordinate.latitude, u.coordinate.longitude)}
               >
@@ -311,10 +319,10 @@ export default function CercanosScreen() {
                   <Image source={{ uri: u.avatarUrl }} style={styles.cardAvatar} />
                   {u.online && <View style={styles.cardOnlineDot} />}
                 </View>
-                <Text style={styles.cardName} numberOfLines={1}>
+                <Text style={[styles.cardName, { color: palette.text }]} numberOfLines={1}>
                   {u.name}
                 </Text>
-                <Text style={styles.cardDistance}>
+                <Text style={[styles.cardDistance, { color: palette.textMuted }]}>
                   {u.distanceKm != null ? formatDistance(u.distanceKm) : "—"}
                 </Text>
                 <TouchableOpacity style={styles.cardButton} onPress={() => router.push(`/usuario/${u.id}`)}>
@@ -325,6 +333,8 @@ export default function CercanosScreen() {
           </ScrollView>
         )}
       </View>
+      </View>
+      <PageFooter compact />
     </View>
   );
 }
@@ -332,38 +342,44 @@ export default function CercanosScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F4F5F0",
+    backgroundColor: UniLifeTheme.light.background,
   },
   topBar: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: 16,
-    paddingTop: 16,
+    paddingHorizontal: UniLifeTheme.space.x4,
+    paddingTop: 12,
     paddingBottom: 10,
+    gap: UniLifeTheme.space.x3,
   },
+  headingCopy: { flex: 1, minWidth: 0 },
   title: {
-    fontSize: 20,
-    fontWeight: "700",
-    color: "#111827",
+    fontSize: 23,
+    fontWeight: "800",
+    color: UniLifeTheme.light.text,
     flex: 1,
   },
+  subtitle: { fontSize: 12, marginTop: 3 },
   button: {
+    minHeight: 44,
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#324F40",
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 12,
+    backgroundColor: UniLifeTheme.brand.primary,
+    paddingHorizontal: 13,
+    paddingVertical: 9,
+    borderRadius: UniLifeTheme.radius.pill,
   },
   buttonText: {
-    color: "#fff",
+    color: UniLifeTheme.swatches.hex_fff,
     fontWeight: "600",
     marginLeft: 6,
   },
   map: {
     flex: 1,
   },
+  mapAndPeople: { flex: 1, minHeight: 0 },
+  mapAndPeopleWide: { flexDirection: "row", minHeight: 440 },
   loadingContainer: {
     flex: 1,
     justifyContent: "center",
@@ -371,7 +387,7 @@ const styles = StyleSheet.create({
   },
   loadingText: {
     marginTop: 10,
-    color: "#64748b",
+    color: UniLifeTheme.light.textMuted,
   },
   errorContainer: {
     flex: 1,
@@ -380,22 +396,24 @@ const styles = StyleSheet.create({
     paddingHorizontal: 30,
   },
   errorText: {
-    color: "#EF3340",
+    color: UniLifeTheme.swatches.hex_ef3340,
     textAlign: "center",
   },
   webMapContainer: {
     flex: 1,
     paddingHorizontal: 16,
+    minHeight: 220,
   },
+  webMapContainerDesktop: { minHeight: 300 },
   webMapInfo: {
     marginBottom: 10,
-    color: "#475569",
+    color: UniLifeTheme.light.textMuted,
   },
   webMap: {
     width: "100%",
     height: "100%",
     borderWidth: 0,
-    borderRadius: 16,
+    borderRadius: UniLifeTheme.radius.large,
     overflow: "hidden",
   },
   myMarkerWrap: {
@@ -409,15 +427,15 @@ const styles = StyleSheet.create({
     width: 46,
     height: 46,
     borderRadius: 23,
-    backgroundColor: "#3b82f6",
+    backgroundColor: UniLifeTheme.swatches.hex_3b82f6,
   },
   myMarkerRing: {
     width: 46,
     height: 46,
     borderRadius: 23,
-    backgroundColor: "#fff",
+    backgroundColor: UniLifeTheme.swatches.hex_fff,
     borderWidth: 3,
-    borderColor: "#3b82f6",
+    borderColor: UniLifeTheme.swatches.hex_3b82f6,
     justifyContent: "center",
     alignItems: "center",
   },
@@ -430,9 +448,9 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: "#fff",
+    backgroundColor: UniLifeTheme.swatches.hex_fff,
     borderWidth: 2,
-    borderColor: "#324F40",
+    borderColor: UniLifeTheme.brand.primary,
     justifyContent: "center",
     alignItems: "center",
   },
@@ -448,32 +466,37 @@ const styles = StyleSheet.create({
     width: 12,
     height: 12,
     borderRadius: 6,
-    backgroundColor: "#22c55e",
+    backgroundColor: UniLifeTheme.swatches.hex_22c55e,
     borderWidth: 2,
-    borderColor: "#fff",
+    borderColor: UniLifeTheme.swatches.hex_fff,
   },
   carousel: {
-    backgroundColor: "#fff",
+    backgroundColor: UniLifeTheme.light.surface,
     borderTopWidth: 1,
-    borderTopColor: "#e5e7eb",
-    paddingVertical: 12,
+    borderTopColor: UniLifeTheme.light.border,
+    paddingVertical: UniLifeTheme.space.x3,
   },
+  carouselWide: { width: 205, borderTopWidth: 0, borderLeftWidth: 1, paddingVertical: 10 },
   carouselEmpty: {
     textAlign: "center",
-    color: "#94a3b8",
+    color: UniLifeTheme.light.textMuted,
     paddingHorizontal: 16,
   },
   carouselContent: {
     paddingHorizontal: 12,
   },
+  carouselStack: { paddingHorizontal: 10, paddingVertical: 2 },
   card: {
-    width: 130,
-    backgroundColor: "#f8fafc",
-    borderRadius: 16,
-    padding: 12,
+    width: 140,
+    backgroundColor: UniLifeTheme.light.surfaceMuted,
+    borderRadius: UniLifeTheme.radius.medium,
+    padding: 13,
     marginHorizontal: 6,
     alignItems: "center",
+    borderWidth: 1,
+    borderColor: UniLifeTheme.light.border,
   },
+  cardWide: { width: 175, marginHorizontal: 0, marginBottom: 9 },
   cardAvatarWrap: {
     position: "relative",
     marginBottom: 8,
@@ -490,29 +513,31 @@ const styles = StyleSheet.create({
     width: 14,
     height: 14,
     borderRadius: 7,
-    backgroundColor: "#22c55e",
+    backgroundColor: UniLifeTheme.swatches.hex_22c55e,
     borderWidth: 2,
-    borderColor: "#f8fafc",
+    borderColor: UniLifeTheme.light.surfaceMuted,
   },
   cardName: {
     fontSize: 13,
     fontWeight: "700",
-    color: "#111827",
+    color: UniLifeTheme.light.text,
   },
   cardDistance: {
     fontSize: 12,
-    color: "#64748b",
+    color: UniLifeTheme.light.textMuted,
     marginTop: 2,
     marginBottom: 8,
   },
   cardButton: {
-    backgroundColor: "#324F40",
-    borderRadius: 999,
+    backgroundColor: UniLifeTheme.brand.primary,
+    borderRadius: UniLifeTheme.radius.pill,
+    minHeight: 40,
+    justifyContent: "center",
     paddingHorizontal: 12,
     paddingVertical: 6,
   },
   cardButtonText: {
-    color: "#fff",
+    color: UniLifeTheme.swatches.hex_fff,
     fontSize: 11,
     fontWeight: "700",
   },

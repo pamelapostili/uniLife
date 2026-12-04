@@ -1,3 +1,4 @@
+import { UniLifeTheme } from "@/constants/theme";
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
@@ -84,7 +85,7 @@ export default function PerfilPublicoScreen() {
       const chatId = requestInfo.mine?.chat_id ?? requestInfo.theirs?.chat_id;
       return (
         <TouchableOpacity style={[styles.actionButton, styles.openButton]} onPress={() => chatId && router.push(`/chat/${chatId}`)}>
-          <Ionicons name="chatbubble-outline" size={18} color="#fff" />
+          <Ionicons name="chatbubble-outline" size={18} color={UniLifeTheme.swatches.hex_fff} />
           <Text style={styles.actionText}>Abrir chat</Text>
         </TouchableOpacity>
       );
@@ -108,9 +109,9 @@ export default function PerfilPublicoScreen() {
 
     return (
       <TouchableOpacity style={[styles.actionButton, styles.sendButton]} onPress={handleSendRequest} disabled={sending}>
-        {sending ? <ActivityIndicator size="small" color="#fff" /> : (
+        {sending ? <ActivityIndicator size="small" color={UniLifeTheme.swatches.hex_fff} /> : (
           <>
-            <Ionicons name="paper-plane-outline" size={16} color="#fff" />
+            <Ionicons name="paper-plane-outline" size={16} color={UniLifeTheme.swatches.hex_fff} />
             <Text style={styles.actionText}>Enviar solicitud</Text>
           </>
         )}
@@ -121,7 +122,7 @@ export default function PerfilPublicoScreen() {
   if (loading || profile === undefined) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#324F40" />
+        <ActivityIndicator size="large" color={UniLifeTheme.swatches.hex_324f40} />
       </View>
     );
   }
@@ -157,13 +158,13 @@ export default function PerfilPublicoScreen() {
             disabled={followBusy}
           >
             {followBusy ? (
-              <ActivityIndicator size="small" color={siguiendo ? "#334155" : "#fff"} />
+              <ActivityIndicator size="small" color={siguiendo ? UniLifeTheme.swatches.hex_334155 : UniLifeTheme.swatches.hex_fff} />
             ) : (
               <>
                 <Ionicons
                   name={siguiendo ? "person-remove-outline" : "person-add-outline"}
                   size={16}
-                  color={siguiendo ? "#334155" : "#fff"}
+                  color={siguiendo ? UniLifeTheme.swatches.hex_334155 : UniLifeTheme.swatches.hex_fff}
                 />
                 <Text style={[styles.actionText, siguiendo && styles.followingText]}>
                   {siguiendo ? "Siguiendo" : "Seguir"}
@@ -195,30 +196,30 @@ export default function PerfilPublicoScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#F4F5F0" },
+  container: { flex: 1, backgroundColor: UniLifeTheme.light.background },
   content: { padding: 16, paddingBottom: 32, width: "100%", maxWidth: 720, alignSelf: "center" },
   loadingContainer: { flex: 1, justifyContent: "center", alignItems: "center" },
-  notFoundText: { color: "#64748b", fontSize: 16 },
+  notFoundText: { color: UniLifeTheme.swatches.hex_64748b, fontSize: 16 },
   backButton: { marginBottom: 12 },
   headerCard: {
-    backgroundColor: "#fff",
+    backgroundColor: UniLifeTheme.swatches.hex_fff,
     borderRadius: 20,
     padding: 20,
     marginBottom: 16,
     alignItems: "center",
-    shadowColor: "#000",
+    shadowColor: UniLifeTheme.swatches.hex_000,
     shadowOpacity: 0.08,
     shadowRadius: 10,
     shadowOffset: { width: 0, height: 4 },
     elevation: 3,
   },
   avatar: { width: 100, height: 100, borderRadius: 50, marginBottom: 12 },
-  name: { fontSize: 22, fontWeight: "700", color: "#111827" },
-  bio: { color: "#475569", marginTop: 8, textAlign: "center", lineHeight: 20, marginBottom: 16 },
+  name: { fontSize: 22, fontWeight: "700", color: UniLifeTheme.swatches.hex_111827 },
+  bio: { color: UniLifeTheme.swatches.hex_475569, marginTop: 8, textAlign: "center", lineHeight: 20, marginBottom: 16 },
   actionsRow: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 10 },
-  followButton: { backgroundColor: "#334155" },
-  followingButton: { backgroundColor: "#e5e7eb" },
-  followingText: { color: "#334155" },
+  followButton: { backgroundColor: UniLifeTheme.swatches.hex_334155 },
+  followingButton: { backgroundColor: UniLifeTheme.swatches.hex_e5e7eb },
+  followingText: { color: UniLifeTheme.swatches.hex_334155 },
   actionButton: {
     flexDirection: "row",
     alignItems: "center",
@@ -226,33 +227,33 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderRadius: 999,
   },
-  sendButton: { backgroundColor: "#324F40" },
-  openButton: { backgroundColor: "#1B4079" },
-  respondButton: { backgroundColor: "#b9825b" },
-  sentButton: { backgroundColor: "#e5e7eb" },
-  sentText: { color: "#666", fontWeight: "600" },
-  actionText: { color: "#fff", fontWeight: "700", marginLeft: 6 },
+  sendButton: { backgroundColor: UniLifeTheme.swatches.hex_324f40 },
+  openButton: { backgroundColor: UniLifeTheme.swatches.hex_244a38 },
+  respondButton: { backgroundColor: UniLifeTheme.swatches.hex_b9825b },
+  sentButton: { backgroundColor: UniLifeTheme.swatches.hex_e5e7eb },
+  sentText: { color: UniLifeTheme.swatches.hex_666, fontWeight: "600" },
+  actionText: { color: UniLifeTheme.swatches.hex_fff, fontWeight: "700", marginLeft: 6 },
   sectionCard: {
-    backgroundColor: "#fff",
+    backgroundColor: UniLifeTheme.swatches.hex_fff,
     borderRadius: 16,
     padding: 16,
     marginBottom: 14,
-    shadowColor: "#000",
+    shadowColor: UniLifeTheme.swatches.hex_000,
     shadowOpacity: 0.04,
     shadowRadius: 6,
     shadowOffset: { width: 0, height: 2 },
     elevation: 2,
   },
-  sectionTitle: { fontSize: 16, fontWeight: "700", marginBottom: 10, color: "#111827" },
+  sectionTitle: { fontSize: 16, fontWeight: "700", marginBottom: 10, color: UniLifeTheme.swatches.hex_111827 },
   tagsRow: { flexDirection: "row", flexWrap: "wrap" },
   tag: {
-    backgroundColor: "#DCE7E1",
+    backgroundColor: UniLifeTheme.swatches.hex_dce7e1,
     borderRadius: 999,
     paddingHorizontal: 12,
     paddingVertical: 8,
     marginRight: 8,
     marginBottom: 8,
   },
-  tagText: { color: "#4b5563", fontWeight: "600" },
-  emptyText: { color: "#94a3b8", fontSize: 13 },
+  tagText: { color: UniLifeTheme.swatches.hex_4b5563, fontWeight: "600" },
+  emptyText: { color: UniLifeTheme.swatches.hex_94a3b8, fontSize: 13 },
 });

@@ -1,3 +1,4 @@
+import { UniLifeTheme } from "@/constants/theme";
 import { useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from "react-native";
@@ -57,7 +58,7 @@ export default function AuthCallback() {
           </TouchableOpacity>
         </>
       ) : (
-        <ActivityIndicator size="large" color="#324F40" />
+        <ActivityIndicator size="large" color={UniLifeTheme.swatches.hex_324f40} />
       )}
     </View>
   );
@@ -68,22 +69,22 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#F4F5F0",
+    backgroundColor: UniLifeTheme.light.background,
     padding: 24,
   },
   errorText: {
     marginBottom: 16,
-    color: "#b91c1c",
+    color: UniLifeTheme.swatches.hex_b91c1c,
     textAlign: "center",
   },
   button: {
-    backgroundColor: "#324F40",
+    backgroundColor: UniLifeTheme.swatches.hex_324f40,
     borderRadius: 12,
     paddingVertical: 12,
     paddingHorizontal: 20,
   },
   buttonText: {
-    color: "#fff",
+    color: UniLifeTheme.swatches.hex_fff,
     fontWeight: "700",
   },
 });

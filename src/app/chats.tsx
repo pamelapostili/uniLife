@@ -1,8 +1,12 @@
+import { useColorScheme } from "@/hooks/use-color-scheme";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View} from "react-native";
 import AppAlert from "../components/AppAlert";
+import PageFooter from "../components/PageFooter";
+import { useMainColumnCardStyle } from "../components/pageCard";
+import { UniLifeTheme } from "../constants/theme";
 import { deleteChatFolder } from "../lib/chatMedia";
 import { supabase } from "../lib/supabase";
 import { useUser } from "../lib/user-context";
@@ -16,13 +20,27 @@ type ChatItem = {
   initials: string;
 };
 
+function formatChatTime(value: string) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  const sameDay = date.toDateString() === new Date().toDateString();
+  return sameDay
+    ? date.toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" })
+    : date.toLocaleDateString("es-MX", { day: "2-digit", month: "short" });
+}
+
 export default function ChatsScreen() {
   const { user, loading } = useUser();
+  const dark = useColorScheme() === "dark";
+  const palette = dark ? UniLifeTheme.dark : UniLifeTheme.light;
+  const mainColumnCardStyle = useMainColumnCardStyle(palette);
   const router = useRouter();
   const [chats, setChats] = useState<ChatItem[]>([]);
   const [fetching, setFetching] = useState(true);
   const [chatToDelete, setChatToDelete] = useState<ChatItem | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [search, setSearch] = useState("");
 
   async function loadChats() {
     if (!user) return;
@@ -80,7 +98,7 @@ export default function ChatsScreen() {
           name,
           avatarUrl,
           last_message: chat.last_message ?? "Aún no hay mensajes",
-          updated_at: chat.updated_at ? new Date(chat.updated_at).toLocaleString() : "",
+          updated_at: chat.updated_at ?? "",
           initials: name.substring(0, 1).toUpperCase(),
         };
       })
@@ -152,23 +170,30 @@ export default function ChatsScreen() {
   if (loading || fetching) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#324F40" />
+        <ActivityIndicator size="large" color={UniLifeTheme.swatches.hex_324f40} />
       </View>
     );
   }
 
   return (
-    <View style={styles.container}>
+    <>
+    <ScrollView style={[styles.container, mainColumnCardStyle]} contentContainerStyle={styles.content}>
       <View style={styles.headerRow}>
-        <Text style={styles.title}>Mensajes</Text>
-        <TouchableOpacity style={styles.newChatButton} onPress={() => router.push("/nuevo-chat")}>
-          <Ionicons name="add" size={22} color="#fff" />
+        <View><Text style={[styles.title, { color: palette.text }]}>Chats</Text><Text style={[styles.subtitle, { color: palette.textMuted }]}>Tus conversaciones recientes</Text></View>
+        <TouchableOpacity style={styles.newChatButton} onPress={() => router.push("/nuevo-chat")} accessibilityRole="button" accessibilityLabel="Iniciar un chat">
+          <Ionicons name="add" size={20} color={UniLifeTheme.swatches.hex_fff} />
+          <Text style={styles.newChatLabel}>Nuevo chat</Text>
         </TouchableOpacity>
       </View>
 
+      <View style={[styles.searchBox, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+        <Ionicons name="search-outline" size={19} color={palette.textMuted} />
+        <TextInput value={search} onChangeText={setSearch} placeholder="Buscar una conversación" placeholderTextColor={palette.textMuted} style={[styles.searchInput, { color: palette.text }]} accessibilityLabel="Buscar chats" />
+      </View>
+
       {chats.length === 0 ? (
-        <View style={styles.emptyState}>
-          <Ionicons name="chatbubbles-outline" size={56} color="#324F40" />
+        <View style={[styles.emptyState, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+          <View style={styles.emptyIcon}><Ionicons name="chatbubbles-outline" size={30} color={UniLifeTheme.brand.primary} /></View>
           <Text style={styles.emptyTitle}>Aún no tienes chats</Text>
           <Text style={styles.emptySubtitle}>
             Busca a alguien registrado en UniLife y envíale una solicitud para empezar a chatear.
@@ -178,16 +203,17 @@ export default function ChatsScreen() {
           </TouchableOpacity>
         </View>
       ) : (
-        <ScrollView showsVerticalScrollIndicator={false}>
-          {chats.map((chat) => (
+        <View>
+          {chats.filter((chat) => `${chat.name} ${chat.last_message}`.toLowerCase().includes(search.toLowerCase())).length === 0 && <Text style={[styles.noResults, { color: palette.textMuted }]}>No hay chats que coincidan con esa búsqueda.</Text>}
+          {chats.filter((chat) => `${chat.name} ${chat.last_message}`.toLowerCase().includes(search.toLowerCase())).map((chat) => (
             <TouchableOpacity key={chat.id} onPress={() => router.push(`/chat/${chat.id}`)} activeOpacity={0.8}>
-              <View style={styles.chatCard}>
-                <Image source={{ uri: chat.avatarUrl }} style={styles.avatar} />
+              <View style={[styles.chatCard, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+                <View style={styles.avatarRing}><Image source={{ uri: chat.avatarUrl }} style={styles.avatar} /></View>
 
                 <View style={styles.chatInfo}>
                   <View style={styles.topRow}>
-                    <Text style={styles.name}>{chat.name}</Text>
-                    <Text style={styles.time}>{chat.updated_at}</Text>
+                    <Text style={[styles.name, { color: palette.text }]} numberOfLines={1}>{chat.name}</Text>
+                    <Text style={styles.time}>{formatChatTime(chat.updated_at)}</Text>
                   </View>
 
                   <Text style={styles.message} numberOfLines={1}>
@@ -203,13 +229,17 @@ export default function ChatsScreen() {
                   }}
                   hitSlop={8}
                 >
-                  <Ionicons name="trash-outline" size={20} color="#EF3340" />
+                    <Ionicons name="trash-outline" size={20} color={palette.textMuted} />
                 </TouchableOpacity>
               </View>
             </TouchableOpacity>
           ))}
-        </ScrollView>
+        </View>
       )}
+
+      <PageFooter />
+
+    </ScrollView>
 
       <AppAlert
         visible={chatToDelete !== null}
@@ -224,105 +254,121 @@ export default function ChatsScreen() {
         onConfirm={deleting ? undefined : confirmarEliminarChat}
         confirmText={deleting ? "Eliminando..." : "Eliminar"}
       />
-    </View>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F4F5F0",
-    paddingHorizontal: 18,
-    paddingTop: 20,
+    backgroundColor: UniLifeTheme.light.background,
     width: "100%",
-    maxWidth: 720,
+  },
+  content: {
+    paddingHorizontal: UniLifeTheme.space.x4,
+    paddingTop: 16,
+    paddingBottom: 32,
+    width: "100%",
+    maxWidth: 820,
     alignSelf: "center",
+    flexGrow: 1,
   },
 
   headerRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: 20,
+    marginBottom: UniLifeTheme.space.x4,
+    gap: 12,
   },
 
   title: {
-    fontSize: 30,
-    fontWeight: "700",
-    color: "#324F40",
+    fontSize: 27,
+    fontWeight: "800",
+    color: UniLifeTheme.light.text,
   },
+  subtitle: { fontSize: 13, marginTop: 4 },
+  searchBox: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: 9, paddingHorizontal: 14, borderWidth: 1, borderColor: UniLifeTheme.light.border, backgroundColor: UniLifeTheme.light.surface, borderRadius: UniLifeTheme.radius.pill, marginBottom: UniLifeTheme.space.x4 },
+  searchInput: { flex: 1, height: 46, fontSize: 14, outlineStyle: "none" as any },
+  noResults: { textAlign: "center", padding: 24, fontSize: 14 },
 
   newChatButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: "#324F40",
+    minHeight: UniLifeTheme.layout.touchTarget,
+    borderRadius: UniLifeTheme.radius.medium,
+    paddingHorizontal: UniLifeTheme.space.x4,
+    backgroundColor: UniLifeTheme.brand.primary,
+    flexDirection: "row",
+    gap: UniLifeTheme.space.x2,
     justifyContent: "center",
     alignItems: "center",
   },
+  newChatLabel: { color: UniLifeTheme.brand.onPrimary, fontSize: 13, fontWeight: "700" },
 
   emptyState: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: 24,
-    paddingBottom: 80,
+    paddingHorizontal: 26,
+    paddingBottom: 48,
+    paddingTop: 40,
+    backgroundColor: UniLifeTheme.light.surface,
+    borderRadius: UniLifeTheme.radius.large,
+    borderWidth: 1,
+    borderColor: UniLifeTheme.light.border,
+    marginTop: 6,
   },
+  emptyIcon: { width: 62, height: 62, borderRadius: 31, backgroundColor: UniLifeTheme.swatches.hex_e8f0e9, alignItems: "center", justifyContent: "center" },
 
   emptyTitle: {
     fontSize: 18,
     fontWeight: "700",
-    color: "#1B4079",
+    color: UniLifeTheme.light.text,
     marginTop: 16,
   },
 
   emptySubtitle: {
     fontSize: 14,
-    color: "#666",
+    color: UniLifeTheme.swatches.hex_666,
     textAlign: "center",
     marginTop: 8,
     marginBottom: 20,
   },
 
   emptyButton: {
-    backgroundColor: "#324F40",
-    borderRadius: 12,
+    backgroundColor: UniLifeTheme.brand.primary,
+    borderRadius: UniLifeTheme.radius.pill,
     paddingHorizontal: 20,
     paddingVertical: 12,
   },
 
   emptyButtonText: {
-    color: "#fff",
+    color: UniLifeTheme.swatches.hex_fff,
     fontWeight: "700",
   },
 
   chatCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 20,
-    padding: 15,
-    marginBottom: 14,
+    backgroundColor: UniLifeTheme.light.surface,
+    borderRadius: UniLifeTheme.radius.large,
+    padding: UniLifeTheme.space.x4,
+    marginBottom: UniLifeTheme.space.x3,
     flexDirection: "row",
     alignItems: "center",
-    shadowColor: "#000",
-    shadowOffset: {
-      width: 0,
-      height: 3,
-    },
-    shadowOpacity: 0.08,
-    shadowRadius: 6,
-    elevation: 4,
+    borderWidth: 1,
+    borderColor: UniLifeTheme.light.border,
+    ...UniLifeTheme.shadow.card,
   },
+  avatarRing: { padding: 2, borderRadius: 32, borderWidth: 2, borderColor: UniLifeTheme.brand.secondary },
 
   avatar: {
-    width: 65,
-    height: 65,
-    borderRadius: 32.5,
-    backgroundColor: "#1B4079",
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: UniLifeTheme.light.surfaceMuted,
   },
 
   chatInfo: {
     flex: 1,
-    marginLeft: 15,
+    marginLeft: 12,
   },
 
   deleteButton: {
@@ -337,19 +383,20 @@ const styles = StyleSheet.create({
   },
 
   name: {
-    fontSize: 17,
+    fontSize: 15,
     fontWeight: "700",
-    color: "#1B4079",
+    color: UniLifeTheme.light.text,
   },
 
   time: {
-    fontSize: 12,
-    color: "#999",
+    fontSize: 11,
+    color: UniLifeTheme.swatches.hex_818a84,
+    marginLeft: 8,
   },
 
   message: {
     fontSize: 14,
-    color: "#666",
+    color: UniLifeTheme.swatches.hex_666,
   },
 
   loadingContainer: {

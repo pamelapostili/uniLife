@@ -1,46 +1,57 @@
+import { useColorScheme } from "@/hooks/use-color-scheme";
 import { Ionicons } from "@expo/vector-icons";
+import { useFonts } from "expo-font";
 import { Tabs, usePathname, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, StyleSheet, View } from "react-native";
-import Header from "../components/Header";
+import { ActivityIndicator, Platform, StyleSheet, View,  useWindowDimensions } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import PwaBanner from "../components/PwaBanner";
+import ResponsiveNavigation from "../components/ResponsiveNavigation";
+import DesktopRightRail from "../components/DesktopRightRail";
+import { UniLifeTheme } from "../constants/theme";
 import { notify } from "../lib/pwa";
 import { supabase } from "../lib/supabase";
+import { ThemePreferenceProvider } from "../lib/theme-preference";
 import { UserProvider, useUser } from "../lib/user-context";
 
 // Rutas que se navegan "hacia adentro" (no son raíz de un tab) y por lo
 // tanto muestran flecha de regreso en el encabezado global en vez del logo.
-const BACK_ROUTES = new Set(["usuario/[id]", "nuevo-chat", "horario"]);
-// Rutas que ya traen su propio encabezado a medida (banner de grupo, barra
-// de chat con avatar): se les apaga el encabezado global para no duplicarlo.
-const OWN_HEADER_ROUTES = new Set(["chat/[id]", "grupo/[categoria]"]);
+const BACK_ROUTES = new Set(["usuario/[id]", "nuevo-chat", "horario", "cv-empleo", "empleo-entrevista", "empleo-mapa", "empleo-alertas", "profesores-admin"]);
+// La portada pública no usa el encabezado de la aplicación. Las pantallas de
+// conversación y grupo conservan su encabezado propio debajo del encabezado global.
+const OWN_HEADER_ROUTES = new Set(["landing"]);
 
 function AuthGate({ children }: { children: React.ReactNode }) {
   const { user, loading } = useUser();
   const router = useRouter();
   const pathname = usePathname();
+  const dark = useColorScheme() === "dark";
   const onLoginScreen = pathname === "/login";
+  const onLanding = pathname === "/landing";
   const onAuthCallback = pathname === "/auth/callback";
+  const onPublicEmploymentDemo = pathname === "/empleo" || pathname === "/cv-empleo" || pathname === "/empleo-entrevista" || pathname === "/empleo-mapa" || pathname === "/empleo-alertas";
 
   useEffect(() => {
-    if (loading || onAuthCallback) return;
-    if (!user && !onLoginScreen) {
-      router.replace("/login");
-    } else if (user && onLoginScreen) {
+    if (loading || onAuthCallback || onPublicEmploymentDemo) return;
+    if (!user && pathname === "/") {
+      router.replace("/landing");
+    } else if (!user && !onLoginScreen && !onLanding) {
+      router.replace("/landing");
+    } else if (user && (onLoginScreen || onLanding)) {
       router.replace("/");
     }
-  }, [user, loading, onLoginScreen, onAuthCallback]);
+  }, [user, loading, onLoginScreen, onLanding, onAuthCallback, onPublicEmploymentDemo, pathname]);
 
   // Mientras se resuelve la sesión, o justo antes de redirigir, no mostramos
   // contenido para evitar el parpadeo de pantallas protegidas sin sesión.
   // /auth/callback se deja pasar siempre: esa pantalla procesa el token del
   // login social y se redirige a sí misma cuando termina.
-  const shouldBlock = !onAuthCallback && (loading || (!user && !onLoginScreen) || (user && onLoginScreen));
+  const shouldBlock = !onAuthCallback && !onPublicEmploymentDemo && !onLanding && (loading || (!user && !onLoginScreen) || (user && onLoginScreen));
 
   if (shouldBlock) {
     return (
-      <View style={styles.loaderContainer}>
-        <ActivityIndicator size="large" color="#324F40" />
+      <View style={[styles.loaderContainer, { backgroundColor: dark ? UniLifeTheme.dark.background : UniLifeTheme.light.background }]}>
+        <ActivityIndicator size="large" color={UniLifeTheme.brand.primary} />
       </View>
     );
   }
@@ -50,7 +61,14 @@ function AuthGate({ children }: { children: React.ReactNode }) {
 
 function AppTabs() {
   const { user } = useUser();
+  const pathname = usePathname();
+  const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const dark = useColorScheme() === "dark";
   const [pendingCount, setPendingCount] = useState(0);
+  const [chatCount, setChatCount] = useState(0);
+  const shellWidth = Math.min(width, UniLifeTheme.layout.contentMax);
+  const pageBackground = dark ? UniLifeTheme.dark.background : UniLifeTheme.light.background;
 
   useEffect(() => {
     if (!user) {
@@ -108,15 +126,50 @@ function AppTabs() {
     };
   }, [user]);
 
+  useEffect(() => {
+    if (!user) {
+      setChatCount(0);
+      return;
+    }
+
+    let mounted = true;
+    const loadChatCount = async () => {
+      const { count } = await supabase
+        .from("chat_participants")
+        .select("chat_id", { count: "exact", head: true })
+        .eq("user_id", user.id);
+      if (mounted) setChatCount(count ?? 0);
+    };
+
+    void loadChatCount();
+    const channel = supabase
+      .channel(`navigation-chat-count-${user.id}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "chat_participants", filter: `user_id=eq.${user.id}` }, () => {
+        void loadChatCount();
+      })
+      .subscribe();
+
+    return () => {
+      mounted = false;
+      supabase.removeChannel(channel);
+    };
+  }, [user]);
+
   return (
-    <View style={styles.appRoot}>
+    <View style={[styles.appRoot, { backgroundColor: pageBackground }]}>
+      <View style={[styles.shell, { backgroundColor: pageBackground }]}>
     <Tabs
       screenOptions={({ route }) => ({
         headerShown: !OWN_HEADER_ROUTES.has(route.name),
-        header: () => <Header back={BACK_ROUTES.has(route.name)} />,
-        tabBarActiveTintColor: "#324F40",
+        headerStyle: { height: Platform.OS === "web" && width >= UniLifeTheme.layout.tabletBreakpoint ? 100 : undefined },
+        header: ({ route }) => <ResponsiveNavigation back={BACK_ROUTES.has(route.name)} notificationCount={pendingCount} chatCount={chatCount} />,
+        sceneStyle: { flex: 1, width: shellWidth, alignSelf: "center", paddingHorizontal: width < UniLifeTheme.layout.tabletBreakpoint ? UniLifeTheme.space.x2 : UniLifeTheme.space.x6, paddingBottom: Platform.OS === "web" && width >= UniLifeTheme.layout.tabletBreakpoint ? 0 : 64 + insets.bottom, backgroundColor: pageBackground },
+        tabBar: () => null,
+        tabBarActiveTintColor: UniLifeTheme.brand.primary,
+        tabBarStyle: { display: "none" },
       })}
     >
+      <Tabs.Screen name="landing" options={{ href: null, headerShown: false }} />
       <Tabs.Screen
         name="index"
         options={{
@@ -136,6 +189,21 @@ function AppTabs() {
           ),
         }}
       />
+
+      <Tabs.Screen
+        name="empleo"
+        options={{
+          title: "Empleo",
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons name="briefcase-outline" size={size} color={color} />
+          ),
+        }}
+      />
+
+      <Tabs.Screen name="cv-empleo" options={{ href: null }} />
+      <Tabs.Screen name="empleo-entrevista" options={{ href: null }} />
+      <Tabs.Screen name="empleo-mapa" options={{ href: null }} />
+      <Tabs.Screen name="empleo-alertas" options={{ href: null }} />
 
       <Tabs.Screen
         name="chats"
@@ -163,7 +231,7 @@ function AppTabs() {
           title: "Notificaciones",
           href: user ? "/notificaciones" : null,
           tabBarBadge: pendingCount > 0 ? pendingCount : undefined,
-          tabBarBadgeStyle: { backgroundColor: "#EF3340", color: "#F4F5F0", fontWeight: "700" },
+          tabBarBadgeStyle: { backgroundColor: UniLifeTheme.swatches.hex_ef3340, color: UniLifeTheme.light.background, fontWeight: "700" },
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="notifications-outline" size={size} color={color} />
           ),
@@ -176,6 +244,8 @@ function AppTabs() {
           href: null,
         }}
       />
+
+      <Tabs.Screen name="profesores-admin" options={{ href: null }} />
 
       <Tabs.Screen
         name="nuevo-chat"
@@ -242,29 +312,56 @@ function AppTabs() {
         }}
       />
     </Tabs>
+      {Platform.OS === "web" && width >= 1200 && user && ["/", "/foros", "/chats", "/perfil"].includes(pathname) && <DesktopRightRail />}
+      </View>
     <PwaBanner loggedIn={!!user} />
     </View>
   );
 }
 
 export default function TabLayout() {
+  // Netlify Drop omite recursos bajo rutas con "node_modules". Empacamos
+  // Ionicons como un recurso local para que la fuente sí esté disponible web.
+  const [iconsLoaded, iconsError] = useFonts({
+    ionicons: require("../../assets/fonts/Ionicons.ttf"),
+  });
+
+  if (!iconsLoaded && !iconsError) {
+    return (
+      <View style={styles.loaderContainer}>
+        <ActivityIndicator size="large" color={UniLifeTheme.brand.primary} />
+      </View>
+    );
+  }
+
   return (
-    <UserProvider>
-      <AuthGate>
-        <AppTabs />
-      </AuthGate>
-    </UserProvider>
+    <ThemePreferenceProvider>
+      <UserProvider>
+        <AuthGate>
+          <AppTabs />
+        </AuthGate>
+      </UserProvider>
+    </ThemePreferenceProvider>
   );
 }
 
 const styles = StyleSheet.create({
   appRoot: {
     flex: 1,
+    width: "100%",
+    alignItems: "center",
+  },
+  shell: {
+    flex: 1,
+    width: "100%",
+    maxWidth: "100%",
+    alignSelf: "center",
+    position: "relative",
   },
   loaderContainer: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#F4F5F0",
+    backgroundColor: UniLifeTheme.light.background,
   },
 });

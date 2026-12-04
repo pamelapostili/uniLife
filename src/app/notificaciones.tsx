@@ -1,3 +1,6 @@
+import { UniLifeTheme } from "@/constants/theme";
+import { useColorScheme } from "@/hooks/use-color-scheme";
+import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import {
@@ -9,8 +12,10 @@ import {
     Text,
     TouchableOpacity,
     View,
-} from "react-native";
+    useWindowDimensions} from "react-native";
 import { supabase } from "../lib/supabase";
+import PageFooter from "../components/PageFooter";
+import { pageCardStyle } from "../components/pageCard";
 import { useUser } from "../lib/user-context";
 
 function generarUUID(): string {
@@ -30,6 +35,9 @@ type RequestItem = {
 export default function NotificacionesScreen() {
   const { user, loading } = useUser();
   const router = useRouter();
+  const dark = useColorScheme() === "dark";
+  const palette = dark ? UniLifeTheme.dark : UniLifeTheme.light;
+  const wide = useWindowDimensions().width >= 640;
   const [items, setItems] = useState<RequestItem[]>([]);
   const [fetching, setFetching] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -195,46 +203,63 @@ export default function NotificacionesScreen() {
   if (loading || fetching) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#324F40" />
+        <ActivityIndicator size="large" color={UniLifeTheme.swatches.hex_324f40} />
       </View>
     );
   }
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Notificaciones</Text>
+    <View style={[styles.container, pageCardStyle(palette)]}>
+      <View style={styles.heading}>
+        <View style={styles.titleIcon}><Ionicons name="notifications-outline" size={21} color={UniLifeTheme.brand.primary} /></View>
+        <View style={styles.headingCopy}>
+          <Text style={[styles.title, { color: palette.text }]}>Notificaciones</Text>
+          <Text style={[styles.headingSubtitle, { color: palette.textMuted }]}>Solicitudes para conversar contigo</Text>
+        </View>
+        {!!items.length && <View style={styles.countBadge}><Text style={styles.countText}>{items.length}</Text></View>}
+      </View>
 
       <FlatList
         data={items}
         keyExtractor={(item) => item.id}
-        ListEmptyComponent={<Text style={styles.emptyText}>No tienes solicitudes pendientes.</Text>}
+        contentContainerStyle={items.length === 0 ? styles.emptyList : undefined}
+        ListFooterComponent={<PageFooter />}
+        ListEmptyComponent={
+          <View style={[styles.emptyState, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+            <View style={styles.emptyIcon}><Ionicons name="checkmark-done-outline" size={27} color={UniLifeTheme.brand.primary} /></View>
+            <Text style={[styles.emptyTitle, { color: palette.text }]}>Todo al día</Text>
+            <Text style={[styles.emptyText, { color: palette.textMuted }]}>Cuando alguien te envíe una solicitud para conversar, aparecerá aquí.</Text>
+          </View>
+        }
         renderItem={({ item }) => (
-          <View style={styles.card}>
-            <View style={styles.avatar}>
-              <Text style={styles.avatarText}>{item.sender_name.substring(0, 1).toUpperCase()}</Text>
+          <View style={[styles.card, wide && styles.cardWide, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+            <View style={styles.personRow}>
+              <View style={styles.avatar}>
+                <Text style={styles.avatarText}>{item.sender_name.substring(0, 1).toUpperCase()}</Text>
+              </View>
+
+              <View style={styles.info}>
+                <Text style={[styles.name, { color: palette.text }]}>{item.sender_name}</Text>
+                <Text style={[styles.subtitle, { color: palette.textMuted }]}>Quiere iniciar un chat contigo</Text>
+              </View>
             </View>
 
-            <View style={styles.info}>
-              <Text style={styles.name}>{item.sender_name}</Text>
-              <Text style={styles.subtitle}>Quiere iniciar un chat contigo</Text>
-            </View>
-
-            <View style={styles.actions}>
+            <View style={[styles.actions, wide && styles.actionsWide]}>
               <TouchableOpacity
-                style={[styles.actionButton, styles.rejectButton]}
+                style={[styles.actionButton, styles.rejectButton, { borderColor: palette.border, backgroundColor: palette.surfaceMuted }]}
                 onPress={() => rejectRequest(item)}
                 disabled={busyId === item.id}
               >
-                <Text style={styles.rejectText}>Rechazar</Text>
+                <Text style={[styles.rejectText, { color: palette.textMuted }]}>Rechazar</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
-                style={[styles.actionButton, styles.acceptButton]}
+                style={[styles.actionButton, styles.acceptButton, { backgroundColor: palette.primary }]}
                 onPress={() => acceptRequest(item)}
                 disabled={busyId === item.id}
               >
                 {busyId === item.id ? (
-                  <ActivityIndicator size="small" color="#fff" />
+                  <ActivityIndicator size="small" color={UniLifeTheme.swatches.hex_fff} />
                 ) : (
                   <Text style={styles.acceptText}>Aceptar</Text>
                 )}
@@ -250,86 +275,93 @@ export default function NotificacionesScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F4F5F0",
-    paddingHorizontal: 18,
-    paddingTop: 20,
+    backgroundColor: UniLifeTheme.light.background,
+    paddingHorizontal: UniLifeTheme.space.x4,
+    paddingTop: UniLifeTheme.space.x4,
     width: "100%",
     maxWidth: 720,
     alignSelf: "center",
   },
-  title: {
-    fontSize: 26,
-    fontWeight: "700",
-    color: "#1B4079",
-    marginBottom: 16,
-  },
+  heading: { flexDirection: "row", alignItems: "center", gap: 12, marginBottom: UniLifeTheme.space.x4 },
+  titleIcon: { width: 44, height: 44, borderRadius: 14, backgroundColor: UniLifeTheme.swatches.hex_e8f0e9, alignItems: "center", justifyContent: "center" },
+  headingCopy: { flex: 1 },
+  title: { fontSize: 25, fontWeight: "800" },
+  headingSubtitle: { fontSize: 13, marginTop: 3 },
+  countBadge: { minWidth: 30, height: 30, paddingHorizontal: 8, borderRadius: 15, backgroundColor: UniLifeTheme.brand.primary, alignItems: "center", justifyContent: "center" },
+  countText: { color: UniLifeTheme.swatches.hex_fff, fontSize: 13, fontWeight: "800" },
+  emptyList: { flexGrow: 1, justifyContent: "center", paddingBottom: 48 },
+  emptyState: { alignItems: "center", padding: 25, borderRadius: UniLifeTheme.radius.large, borderWidth: 1, gap: 8 },
+  emptyIcon: { width: 58, height: 58, borderRadius: 29, backgroundColor: UniLifeTheme.swatches.hex_e8f0e9, alignItems: "center", justifyContent: "center" },
+  emptyTitle: { fontSize: 17, fontWeight: "800", marginTop: 5 },
   emptyText: {
     textAlign: "center",
-    color: "#999",
-    marginTop: 40,
+    fontSize: 13,
+    lineHeight: 19,
+    maxWidth: 360,
   },
   card: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#fff",
-    borderRadius: 16,
-    padding: 14,
-    marginBottom: 12,
-    shadowColor: "#000",
+    flexDirection: "column",
+    alignItems: "stretch",
+    borderRadius: UniLifeTheme.radius.large,
+    padding: UniLifeTheme.space.x4,
+    marginBottom: UniLifeTheme.space.x3,
+    borderWidth: 1,
+    shadowColor: UniLifeTheme.swatches.hex_000,
     shadowOpacity: 0.05,
     shadowRadius: 4,
     shadowOffset: { width: 0, height: 2 },
     elevation: 2,
   },
+  cardWide: { flexDirection: "row", alignItems: "center", gap: 12 },
+  personRow: { flexDirection: "row", alignItems: "center", flex: 1 },
   avatar: {
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: "#1B4079",
+    backgroundColor: UniLifeTheme.swatches.hex_e8f0e9,
     justifyContent: "center",
     alignItems: "center",
   },
   avatarText: {
-    color: "#fff",
+    color: UniLifeTheme.brand.primaryDark,
     fontSize: 18,
     fontWeight: "bold",
   },
   info: {
     flex: 1,
     marginLeft: 12,
+    minWidth: 0,
   },
   name: {
     fontSize: 15,
     fontWeight: "700",
-    color: "#1B4079",
   },
   subtitle: {
     fontSize: 12,
-    color: "#666",
     marginTop: 2,
   },
   actions: {
     flexDirection: "row",
+    gap: 9,
+    marginTop: 13,
   },
+  actionsWide: { marginTop: 0 },
   actionButton: {
+    minHeight: 42,
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
     paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 10,
-    marginLeft: 8,
+    borderRadius: UniLifeTheme.radius.pill,
   },
-  acceptButton: {
-    backgroundColor: "#324F40",
-  },
-  rejectButton: {
-    backgroundColor: "#e5e7eb",
-  },
+  acceptButton: {},
+  rejectButton: { borderWidth: 1 },
   acceptText: {
-    color: "#fff",
+    color: UniLifeTheme.swatches.hex_fff,
     fontSize: 12,
     fontWeight: "700",
   },
   rejectText: {
-    color: "#666",
     fontSize: 12,
     fontWeight: "700",
   },

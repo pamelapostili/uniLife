@@ -1,13 +1,20 @@
+import { useColorScheme } from "@/hooks/use-color-scheme";
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Platform, StyleSheet, Text, TouchableOpacity, View} from "react-native";
+import { UniLifeTheme } from "../constants/theme";
 import { cargarHorario, DIAS, proximaClase, type Clase } from "../lib/horario";
 import { useUser } from "../lib/user-context";
 
 /** Tarjeta de inicio: muestra la próxima clase o invita a escanear el horario. */
 export default function HorarioCard() {
   const { user } = useUser();
+  const dark = useColorScheme() === "dark";
+  const palette = dark ? UniLifeTheme.dark : UniLifeTheme.light;
+  const gradient = dark
+    ? `linear-gradient(135deg, ${UniLifeTheme.dark.background}, ${UniLifeTheme.dark.surface})`
+    : `linear-gradient(135deg, ${UniLifeTheme.brand.primary}, ${UniLifeTheme.brand.secondary})`;
   const router = useRouter();
   const [clases, setClases] = useState<Clase[] | null>(null);
 
@@ -26,9 +33,9 @@ export default function HorarioCard() {
   const proxima = proximaClase(clases);
 
   return (
-    <TouchableOpacity style={styles.card} onPress={() => router.push("/horario")}>
-      <View style={[styles.icon, { backgroundColor: proxima?.clase.color ?? "#324F40" }]}>
-        <Ionicons name={proxima ? "time-outline" : "scan"} size={24} color="#fff" />
+    <TouchableOpacity style={[styles.card, { backgroundColor: dark ? UniLifeTheme.dark.surface : UniLifeTheme.brand.primary }, Platform.OS === "web" ? ({ experimental_backgroundImage: gradient } as any) : null]} onPress={() => router.push("/horario")}>
+      <View style={[styles.icon, { backgroundColor: proxima?.clase.color ?? (dark ? UniLifeTheme.dark.primary : UniLifeTheme.brand.accent) }]}>
+        <Ionicons name={proxima ? "time-outline" : "scan"} size={24} color={UniLifeTheme.swatches.hex_fff} />
       </View>
       <View style={{ flex: 1 }}>
         {proxima ? (
@@ -52,13 +59,16 @@ export default function HorarioCard() {
           </>
         ) : (
           <>
-            <Text style={styles.label}>Nuevo · con IA</Text>
+            <Text style={styles.label}>TU HORARIO · CON IA</Text>
             <Text style={styles.title}>Escanea tu horario</Text>
             <Text style={styles.meta}>Una foto y la app te avisa antes de cada clase.</Text>
           </>
         )}
       </View>
-      <Ionicons name="chevron-forward" size={20} color="#324F40" />
+      <View style={[styles.action, { backgroundColor: palette.surface }]}>
+        <Text style={[styles.actionText, { color: palette.primary }]}>{proxima ? "Ver horario" : "Escanear"}</Text>
+        <Ionicons name="arrow-forward" size={16} color={palette.primary} />
+      </View>
     </TouchableOpacity>
   );
 }
@@ -67,16 +77,17 @@ const styles = StyleSheet.create({
   card: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
-    backgroundColor: "#fff",
-    borderRadius: 16,
-    padding: 14,
-    marginBottom: 20,
-    borderWidth: 1,
-    borderColor: "#e5e7eb",
+    gap: 14,
+    minHeight: 116,
+    borderRadius: UniLifeTheme.radius.medium,
+    padding: 18,
+    marginBottom: 16,
+    overflow: "hidden",
   },
-  icon: { width: 48, height: 48, borderRadius: 14, justifyContent: "center", alignItems: "center" },
-  label: { color: "#324F40", fontSize: 12, fontWeight: "800", textTransform: "uppercase", letterSpacing: 0.5 },
-  title: { fontSize: 17, fontWeight: "bold", color: "#1B4079", marginTop: 2 },
-  meta: { color: "#6b7280", fontSize: 13, marginTop: 2 },
+  icon: { width: 50, height: 50, borderRadius: 16, justifyContent: "center", alignItems: "center" },
+  label: { color: UniLifeTheme.swatches.hex_fff, fontSize: 11, fontWeight: "700", textTransform: "uppercase", letterSpacing: 0.7 },
+  title: { fontSize: 17, lineHeight: 23, fontWeight: "700", color: UniLifeTheme.swatches.hex_fff, marginTop: 3 },
+  meta: { color: UniLifeTheme.swatches.hex_e3ece6, fontSize: 13, lineHeight: 18, marginTop: 3 },
+  action: { minHeight: 40, paddingHorizontal: 11, borderRadius: UniLifeTheme.radius.pill, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 5 },
+  actionText: { fontSize: 12, fontWeight: "700" },
 });

@@ -7,7 +7,13 @@
 // Clave gratis en https://aistudio.google.com → Get API key
 
 // Si un modelo está saturado (429/5xx) se intenta con el siguiente.
-const MODELOS = [Deno.env.get("GEMINI_MODEL_TEXTO") ?? "gemini-3.5-flash-lite", "gemini-flash-lite-latest", "gemini-2.5-flash-lite"];
+const aiRuntime = (globalThis as typeof globalThis & {
+  Deno: {
+    env: { get(name: string): string | undefined };
+    serve(handler: (request: Request) => Response | Promise<Response>): void;
+  };
+}).Deno;
+const MODELOS = [aiRuntime.env.get("GEMINI_MODEL_TEXTO") ?? "gemini-3.5-flash-lite", "gemini-flash-lite-latest", "gemini-2.5-flash-lite"];
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -36,7 +42,7 @@ async function gemini(prompt: string, schema: Record<string, unknown>) {
   for (const modelo of MODELOS) {
     res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": Deno.env.get("GEMINI_API_KEY") ?? "" },
+      headers: { "Content-Type": "application/json", "x-goog-api-key": aiRuntime.env.get("GEMINI_API_KEY") ?? "" },
       body: peticion,
     });
     if (res.ok || !(res.status === 429 || res.status >= 500)) break;
@@ -69,7 +75,7 @@ function describir(p: Persona) {
   return `${p.nombre} — intereses: ${p.intereses?.join(", ") || "sin especificar"}${p.bio ? ` — bio: "${p.bio}"` : ""}`;
 }
 
-Deno.serve(async (req) => {
+aiRuntime.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
   const json = (body: unknown, status = 200) =>

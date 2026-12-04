@@ -1,5 +1,15 @@
 # Welcome to your Expo app 👋
 
+## UniLife: landing pública y cuentas para exposición
+
+- La ruta `/landing` es la portada pública; `/` la muestra cuando no hay una sesión iniciada.
+- Para crear usuarios reales se necesita un proyecto Supabase. Copia `.env.example` a `.env` y rellena sus valores desde la configuración de API del proyecto.
+- Ejecuta `sql/empleo.sql` en el SQL Editor de Supabase e importa el catálogo demo con `npm run importar-convenios -- --demo`.
+- Después ejecuta `npm run crear-cuentas-exposicion`. El script confirma los correos de prueba y prepara el perfil y horario de la cuenta demo; también agrega favoritos e interés si encuentra los convenios demo. La otra cuenta queda lista para completar durante la exposición.
+- Las contraseñas sólo se definen en el `.env` local. La clave administrativa de Supabase se usa exclusivamente en el script de Node; no se comparte ni se configura como variable `EXPO_PUBLIC_*`.
+
+Si todavía no tienes un proyecto Supabase, puedes presentar la landing pública y explorar Empleo con las ofertas de demostración; crear e iniciar sesión en las dos cuentas requiere conectar el proyecto.
+
 This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
 
 ## Get started

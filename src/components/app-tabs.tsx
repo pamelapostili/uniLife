@@ -1,19 +1,18 @@
+import { useColorScheme } from "@/hooks/use-color-scheme";
 import { NativeTabs } from 'expo-router/unstable-native-tabs';
-import { useColorScheme } from 'react-native';
-
-import { Colors } from '@/constants/theme';
+import { Colors, UniLifeTheme } from '@/constants/theme';
 
 export default function AppTabs() {
   const scheme = useColorScheme();
-  const colors = Colors[scheme === 'unspecified' ? 'light' : scheme];
+  const colors = Colors[scheme];
 
   return (
     <NativeTabs
-      backgroundColor="#FFFFFF"
-      indicatorColor="#1B4079"
+      backgroundColor={colors.background}
+      indicatorColor={UniLifeTheme.brand.primary}
       labelStyle={{
         selected: {
-          color: '#1B4079',
+          color: UniLifeTheme.brand.primary,
         },
       }}
     >

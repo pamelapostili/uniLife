@@ -1,3 +1,4 @@
+import { UniLifeTheme } from "@/constants/theme";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
@@ -8,8 +9,7 @@ import {
     Text,
     TextInput,
     TouchableOpacity,
-    View,
-} from "react-native";
+    View} from "react-native";
 import { fetchRequestInfoBulk, RequestInfo, sendMessageRequest } from "../lib/messageRequests";
 import { supabase } from "../lib/supabase";
 import { useUser } from "../lib/user-context";
@@ -124,7 +124,7 @@ export default function NuevoChatScreen() {
         disabled={sendingId === item.id}
       >
         {sendingId === item.id ? (
-          <ActivityIndicator size="small" color="#fff" />
+          <ActivityIndicator size="small" color={UniLifeTheme.swatches.hex_fff} />
         ) : (
           <Text style={styles.actionText}>Enviar solicitud</Text>
         )}
@@ -135,7 +135,7 @@ export default function NuevoChatScreen() {
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#324F40" />
+        <ActivityIndicator size="large" color={UniLifeTheme.swatches.hex_324f40} />
       </View>
     );
   }
@@ -146,7 +146,7 @@ export default function NuevoChatScreen() {
       <Text style={styles.subtitle}>Busca a alguien registrado en UniLife para empezar a chatear.</Text>
 
       <View style={styles.searchBox}>
-        <Ionicons name="search" size={20} color="#999" />
+        <Ionicons name="search" size={20} color={UniLifeTheme.swatches.hex_999} />
         <TextInput
           style={styles.searchInput}
           placeholder="Buscar por nombre..."
@@ -154,7 +154,7 @@ export default function NuevoChatScreen() {
           onChangeText={setQuery}
           autoCapitalize="none"
         />
-        {searching && <ActivityIndicator size="small" color="#324F40" />}
+        {searching && <ActivityIndicator size="small" color={UniLifeTheme.swatches.hex_324f40} />}
       </View>
 
       <FlatList
@@ -186,7 +186,7 @@ export default function NuevoChatScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F4F5F0",
+    backgroundColor: UniLifeTheme.light.background,
     paddingHorizontal: 18,
     paddingTop: 20,
     width: "100%",
@@ -196,22 +196,22 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 26,
     fontWeight: "700",
-    color: "#1B4079",
+    color: UniLifeTheme.swatches.hex_244a38,
   },
   subtitle: {
-    color: "#666",
+    color: UniLifeTheme.swatches.hex_666,
     marginTop: 4,
     marginBottom: 16,
   },
   searchBox: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#fff",
+    backgroundColor: UniLifeTheme.swatches.hex_fff,
     borderRadius: 14,
     paddingHorizontal: 14,
     paddingVertical: 4,
     marginBottom: 16,
-    shadowColor: "#000",
+    shadowColor: UniLifeTheme.swatches.hex_000,
     shadowOpacity: 0.06,
     shadowRadius: 6,
     shadowOffset: { width: 0, height: 2 },
@@ -225,17 +225,17 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     textAlign: "center",
-    color: "#999",
+    color: UniLifeTheme.swatches.hex_999,
     marginTop: 30,
   },
   resultCard: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#fff",
+    backgroundColor: UniLifeTheme.swatches.hex_fff,
     borderRadius: 16,
     padding: 12,
     marginBottom: 10,
-    shadowColor: "#000",
+    shadowColor: UniLifeTheme.swatches.hex_000,
     shadowOpacity: 0.05,
     shadowRadius: 4,
     shadowOffset: { width: 0, height: 2 },
@@ -245,12 +245,12 @@ const styles = StyleSheet.create({
     width: 46,
     height: 46,
     borderRadius: 23,
-    backgroundColor: "#1B4079",
+    backgroundColor: UniLifeTheme.swatches.hex_244a38,
     justifyContent: "center",
     alignItems: "center",
   },
   avatarText: {
-    color: "#fff",
+    color: UniLifeTheme.swatches.hex_fff,
     fontSize: 18,
     fontWeight: "bold",
   },
@@ -259,7 +259,7 @@ const styles = StyleSheet.create({
     marginLeft: 12,
     fontSize: 15,
     fontWeight: "600",
-    color: "#1B4079",
+    color: UniLifeTheme.swatches.hex_244a38,
   },
   actionButton: {
     paddingHorizontal: 12,
@@ -267,24 +267,24 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   sendButton: {
-    backgroundColor: "#324F40",
+    backgroundColor: UniLifeTheme.swatches.hex_324f40,
   },
   openButton: {
-    backgroundColor: "#1B4079",
+    backgroundColor: UniLifeTheme.swatches.hex_244a38,
   },
   respondButton: {
-    backgroundColor: "#b9825b",
+    backgroundColor: UniLifeTheme.swatches.hex_b9825b,
   },
   sentButton: {
-    backgroundColor: "#e5e7eb",
+    backgroundColor: UniLifeTheme.swatches.hex_e5e7eb,
   },
   sentText: {
-    color: "#666",
+    color: UniLifeTheme.swatches.hex_666,
     fontSize: 12,
     fontWeight: "600",
   },
   actionText: {
-    color: "#fff",
+    color: UniLifeTheme.swatches.hex_fff,
     fontSize: 12,
     fontWeight: "700",
   },

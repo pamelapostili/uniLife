@@ -1,17 +1,18 @@
+import { UniLifeTheme } from "@/constants/theme";
 import { Ionicons } from "@expo/vector-icons";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
-  View,
-} from "react-native";
+  View} from "react-native";
 import AppAlert, { type AppAlertType } from "../components/AppAlert";
 import { registrarFallo, reiniciarIntentos, segundosBloqueado } from "../lib/loginLimiter";
 import { signInWithProvider, type OAuthProvider } from "../lib/oauth";
@@ -22,16 +23,21 @@ import { useUser } from "../lib/user-context";
 const PRIVACY_POLICY_URL = "https://pamelapostili.github.io/uniLifePoliticas/";
 
 export default function LoginScreen() {
+  const params = useLocalSearchParams<{ mode?: string }>();
   const { user, loading: userLoading } = useUser();
   const [emailOrPhone, setEmailOrPhone] = useState("");
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [loading, setLoading] = useState(false);
-  const [isSignUp, setIsSignUp] = useState(false);
+  const [isSignUp, setIsSignUp] = useState(params.mode === "signup");
   const [acceptedPrivacy, setAcceptedPrivacy] = useState(false);
   const [alertInfo, setAlertInfo] = useState<{ title: string; message?: string; type: AppAlertType } | null>(null);
   const [oauthLoading, setOauthLoading] = useState<OAuthProvider | null>(null);
+
+  useEffect(() => {
+    setIsSignUp(params.mode === "signup");
+  }, [params.mode]);
 
   function showError(title: string, message?: string, type: AppAlertType = "error") {
     setAlertInfo({ title, message, type });
@@ -242,9 +248,14 @@ export default function LoginScreen() {
       style={styles.container}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
       <View style={styles.card}>
         <View style={styles.iconWrap}>
-          <Ionicons name="person-circle-outline" size={56} color="#324F40" />
+          <Ionicons name="person-circle-outline" size={56} color={UniLifeTheme.swatches.hex_324f40} />
         </View>
 
         <Text style={styles.title}>{isSignUp ? "Crear cuenta" : "Inicia sesión"}</Text>
@@ -304,7 +315,7 @@ export default function LoginScreen() {
               accessibilityLabel="Acepto las políticas de privacidad"
               hitSlop={8}
             >
-              {acceptedPrivacy && <Ionicons name="checkmark" size={16} color="#fff" />}
+              {acceptedPrivacy && <Ionicons name="checkmark" size={16} color={UniLifeTheme.swatches.hex_fff} />}
             </TouchableOpacity>
             <Text style={styles.privacyText}>
               <Text onPress={() => setAcceptedPrivacy((v) => !v)}>Acepto las </Text>
@@ -322,7 +333,7 @@ export default function LoginScreen() {
           disabled={loading}
         >
           {loading ? (
-            <ActivityIndicator color="#fff" />
+            <ActivityIndicator color={UniLifeTheme.swatches.hex_fff} />
           ) : (
             <Text style={styles.buttonText}>{isSignUp ? "Crear cuenta" : "Iniciar sesión"}</Text>
           )}
@@ -346,10 +357,10 @@ export default function LoginScreen() {
           disabled={oauthLoading !== null}
         >
           {oauthLoading === "google" ? (
-            <ActivityIndicator color="#374151" />
+            <ActivityIndicator color={UniLifeTheme.swatches.hex_374151} />
           ) : (
             <>
-              <Ionicons name="logo-google" size={20} color="#374151" style={styles.socialIcon} />
+              <Ionicons name="logo-google" size={20} color={UniLifeTheme.swatches.hex_374151} style={styles.socialIcon} />
               <Text style={styles.socialButtonText}>Continuar con Google</Text>
             </>
           )}
@@ -362,10 +373,10 @@ export default function LoginScreen() {
             disabled={oauthLoading !== null}
           >
             {oauthLoading === "apple" ? (
-              <ActivityIndicator color="#fff" />
+              <ActivityIndicator color={UniLifeTheme.swatches.hex_fff} />
             ) : (
               <>
-                <Ionicons name="logo-apple" size={20} color="#fff" style={styles.socialIcon} />
+                <Ionicons name="logo-apple" size={20} color={UniLifeTheme.swatches.hex_fff} style={styles.socialIcon} />
                 <Text style={[styles.socialButtonText, styles.appleButtonText]}>Continuar con Apple</Text>
               </>
             )}
@@ -382,6 +393,7 @@ export default function LoginScreen() {
           </Text>
         )}
       </View>
+      </ScrollView>
 
       <AppAlert
         visible={alertInfo !== null}
@@ -397,18 +409,17 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    justifyContent: "center",
-    backgroundColor: "#F4F5F0",
-    padding: 20,
+    backgroundColor: UniLifeTheme.light.background,
   },
+  scrollContent: { flexGrow: 1, justifyContent: "center", padding: 20 },
   card: {
-    backgroundColor: "#fff",
+    backgroundColor: UniLifeTheme.swatches.hex_fff,
     borderRadius: 20,
     padding: 24,
     width: "100%",
     maxWidth: 420,
     alignSelf: "center",
-    shadowColor: "#000",
+    shadowColor: UniLifeTheme.swatches.hex_000,
     shadowOpacity: 0.07,
     shadowRadius: 10,
     shadowOffset: { width: 0, height: 4 },
@@ -425,13 +436,13 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   subtitle: {
-    color: "#64748b",
+    color: UniLifeTheme.swatches.hex_64748b,
     textAlign: "center",
     marginBottom: 18,
   },
   input: {
     borderWidth: 1,
-    borderColor: "#d1d5db",
+    borderColor: UniLifeTheme.swatches.hex_d1d5db,
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 12,
@@ -439,12 +450,12 @@ const styles = StyleSheet.create({
   },
   passwordHint: {
     fontSize: 12,
-    color: "#64748b",
+    color: UniLifeTheme.swatches.hex_64748b,
     marginTop: -6,
     marginBottom: 12,
   },
   button: {
-    backgroundColor: "#324F40",
+    backgroundColor: UniLifeTheme.swatches.hex_324f40,
     borderRadius: 12,
     paddingVertical: 13,
     alignItems: "center",
@@ -454,7 +465,7 @@ const styles = StyleSheet.create({
     opacity: 0.5,
   },
   buttonText: {
-    color: "#fff",
+    color: UniLifeTheme.swatches.hex_fff,
     fontWeight: "700",
   },
   privacyRow: {
@@ -468,37 +479,37 @@ const styles = StyleSheet.create({
     height: 22,
     borderRadius: 6,
     borderWidth: 1.5,
-    borderColor: "#d1d5db",
-    backgroundColor: "#fff",
+    borderColor: UniLifeTheme.swatches.hex_d1d5db,
+    backgroundColor: UniLifeTheme.swatches.hex_fff,
     alignItems: "center",
     justifyContent: "center",
     marginRight: 10,
   },
   checkboxChecked: {
-    backgroundColor: "#324F40",
-    borderColor: "#324F40",
+    backgroundColor: UniLifeTheme.swatches.hex_324f40,
+    borderColor: UniLifeTheme.swatches.hex_324f40,
   },
   privacyText: {
     flex: 1,
     fontSize: 13,
-    color: "#64748b",
+    color: UniLifeTheme.swatches.hex_64748b,
     lineHeight: 18,
   },
   legalNote: {
     textAlign: "center",
-    color: "#94a3b8",
+    color: UniLifeTheme.swatches.hex_94a3b8,
     fontSize: 12,
     lineHeight: 17,
     marginTop: 4,
   },
   privacyLink: {
-    color: "#324F40",
+    color: UniLifeTheme.swatches.hex_324f40,
     fontWeight: "600",
     textDecorationLine: "underline",
   },
   note: {
     textAlign: "center",
-    color: "#64748b",
+    color: UniLifeTheme.swatches.hex_64748b,
     marginTop: 12,
     fontSize: 12,
   },
@@ -511,11 +522,11 @@ const styles = StyleSheet.create({
   dividerLine: {
     flex: 1,
     height: 1,
-    backgroundColor: "#e5e7eb",
+    backgroundColor: UniLifeTheme.swatches.hex_e5e7eb,
   },
   dividerText: {
     marginHorizontal: 10,
-    color: "#94a3b8",
+    color: UniLifeTheme.swatches.hex_94a3b8,
     fontSize: 12,
   },
   socialButton: {
@@ -523,24 +534,24 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1,
-    borderColor: "#d1d5db",
+    borderColor: UniLifeTheme.swatches.hex_d1d5db,
     borderRadius: 12,
     paddingVertical: 12,
     marginBottom: 10,
-    backgroundColor: "#fff",
+    backgroundColor: UniLifeTheme.swatches.hex_fff,
   },
   socialIcon: {
     marginRight: 10,
   },
   socialButtonText: {
-    color: "#374151",
+    color: UniLifeTheme.swatches.hex_374151,
     fontWeight: "600",
   },
   appleButton: {
-    backgroundColor: "#000",
-    borderColor: "#000",
+    backgroundColor: UniLifeTheme.swatches.hex_000,
+    borderColor: UniLifeTheme.swatches.hex_000,
   },
   appleButtonText: {
-    color: "#fff",
+    color: UniLifeTheme.swatches.hex_fff,
   },
 });

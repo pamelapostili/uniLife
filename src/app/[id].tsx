@@ -1,3 +1,4 @@
+import { UniLifeTheme } from "@/constants/theme";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -9,8 +10,7 @@ import {
     Text,
     TextInput,
     TouchableOpacity,
-    View,
-} from "react-native";
+    View} from "react-native";
 import { supabase } from "../lib/supabase";
 import { useUser } from "../lib/user-context";
 
@@ -185,7 +185,7 @@ export default function ChatScreen() {
   if (loading) {
     return (
       <View style={styles.centerContainer}>
-        <ActivityIndicator size="large" color="#324F40" />
+        <ActivityIndicator size="large" color={UniLifeTheme.swatches.hex_324f40} />
       </View>
     );
   }
@@ -272,10 +272,10 @@ export default function ChatScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F4F5F0",
+    backgroundColor: UniLifeTheme.light.background,
   },
   header: {
-    backgroundColor: "#1B4079",
+    backgroundColor: UniLifeTheme.swatches.hex_244a38,
     padding: 15,
     paddingTop: 50,
     flexDirection: "row",
@@ -286,11 +286,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 5,
   },
   backText: {
-    color: "#FFFFFF",
+    color: UniLifeTheme.swatches.hex_ffffff,
     fontSize: 24,
   },
   headerTitle: {
-    color: "#FFFFFF",
+    color: UniLifeTheme.swatches.hex_ffffff,
     fontSize: 20,
     fontWeight: "bold",
     flex: 1,
@@ -325,11 +325,11 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   myMessage: {
-    backgroundColor: "#324F40",
+    backgroundColor: UniLifeTheme.swatches.hex_324f40,
     borderBottomRightRadius: 5,
   },
   otherMessage: {
-    backgroundColor: "#FFFFFF",
+    backgroundColor: UniLifeTheme.swatches.hex_ffffff,
     borderBottomLeftRadius: 5,
   },
   messageText: {
@@ -337,23 +337,23 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   myMessageText: {
-    color: "#1B4079",
+    color: UniLifeTheme.swatches.hex_244a38,
   },
   otherMessageText: {
-    color: "#333",
+    color: UniLifeTheme.swatches.hex_333,
   },
   messageTime: {
     fontSize: 10,
-    color: "#666",
+    color: UniLifeTheme.swatches.hex_666,
     marginTop: 4,
     alignSelf: "flex-end",
   },
   inputContainer: {
     flexDirection: "row",
     padding: 10,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: UniLifeTheme.swatches.hex_ffffff,
     borderTopWidth: 1,
-    borderTopColor: "#E0E0E0",
+    borderTopColor: UniLifeTheme.swatches.hex_e0e0e0,
     alignItems: "flex-end",
   },
   emojiButton: {
@@ -369,7 +369,7 @@ const styles = StyleSheet.create({
   input: {
     flex: 1,
     borderWidth: 1,
-    borderColor: "#DDD",
+    borderColor: UniLifeTheme.swatches.hex_ddd,
     borderRadius: 25,
     paddingHorizontal: 15,
     paddingVertical: 8,
@@ -378,7 +378,7 @@ const styles = StyleSheet.create({
     minHeight: 44,
   },
   sendButton: {
-    backgroundColor: "#324F40",
+    backgroundColor: UniLifeTheme.swatches.hex_324f40,
     width: 44,
     height: 44,
     borderRadius: 22,
@@ -387,18 +387,18 @@ const styles = StyleSheet.create({
     marginLeft: 10,
   },
   sendButtonDisabled: {
-    backgroundColor: "#CCCCCC",
+    backgroundColor: UniLifeTheme.swatches.hex_cccccc,
   },
   sendButtonText: {
-    color: "#FFFFFF",
+    color: UniLifeTheme.swatches.hex_ffffff,
     fontSize: 18,
     transform: [{ rotate: "45deg" }],
   },
   emojiContainer: {
     height: 300,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: UniLifeTheme.swatches.hex_ffffff,
     borderTopWidth: 1,
-    borderTopColor: "#E0E0E0",
+    borderTopColor: UniLifeTheme.swatches.hex_e0e0e0,
   },
   emojiPaletteContainer: {
     flexDirection: "row",

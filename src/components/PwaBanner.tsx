@@ -1,9 +1,9 @@
+import { UniLifeTheme } from "@/constants/theme";
 import { Ionicons } from "@expo/vector-icons";
 import { useState } from "react";
-import { Platform, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Platform, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from "react-native";
 import {
   applyUpdate,
-  isIOS,
   isStandalone,
   notificationPermission,
   requestNotificationPermission,
@@ -34,6 +34,7 @@ function saveFlag(key: string) {
  * Se muestra uno a la vez, en ese orden de prioridad.
  */
 export default function PwaBanner({ loggedIn }: { loggedIn: boolean }) {
+  const { width } = useWindowDimensions();
   const online = useOnline();
   const updateReady = useUpdateAvailable();
   const install = useInstallPrompt();
@@ -53,7 +54,7 @@ export default function PwaBanner({ loggedIn }: { loggedIn: boolean }) {
   if (!online) {
     return (
       <View style={[styles.bar, styles.offline]} accessibilityRole="alert">
-        <Ionicons name="cloud-offline-outline" size={18} color="#fff" />
+        <Ionicons name="cloud-offline-outline" size={18} color={UniLifeTheme.swatches.hex_fff} />
         <Text style={styles.offlineText}>Sin conexión. Verás lo último que se cargó; los cambios no se guardarán.</Text>
       </View>
     );
@@ -69,22 +70,26 @@ export default function PwaBanner({ loggedIn }: { loggedIn: boolean }) {
   if (!standalone && !dismissed.install) {
     if (install) {
       return (
-        <Banner
-          icon="download-outline"
-          text="Instala UniLife en tu dispositivo para abrirla como una app."
-          action="Instalar"
-          onAction={install}
-          onClose={() => hide("install")}
-        />
-      );
-    }
-    if (isIOS()) {
-      return (
-        <Banner
-          icon="share-outline"
-          text="Para instalar UniLife toca Compartir y luego «Agregar a inicio»."
-          onClose={() => hide("install")}
-        />
+        <View style={[styles.installFloat, width >= 768 && styles.installFloatDesktop]}>
+          <TouchableOpacity
+            style={styles.installAction}
+            onPress={() => void install()}
+            accessibilityRole="button"
+            accessibilityLabel="Instalar UniLife"
+          >
+            <Ionicons name="download-outline" size={19} color={UniLifeTheme.swatches.hex_fff} />
+            <Text style={styles.installActionText}>Instalar UniLife</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.installClose}
+            onPress={() => hide("install")}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="Cerrar aviso de instalación"
+          >
+            <Ionicons name="close" size={19} color={UniLifeTheme.swatches.hex_64748b} />
+          </TouchableOpacity>
+        </View>
       );
     }
   }
@@ -122,7 +127,7 @@ function Banner({
 }) {
   return (
     <View style={styles.bar}>
-      <Ionicons name={icon} size={20} color="#324F40" />
+      <Ionicons name={icon} size={20} color={UniLifeTheme.swatches.hex_324f40} />
       <Text style={styles.text}>{text}</Text>
       {action && (
         <TouchableOpacity style={styles.action} onPress={() => onAction?.()}>
@@ -131,7 +136,7 @@ function Banner({
       )}
       {onClose && (
         <TouchableOpacity onPress={onClose} hitSlop={10} accessibilityLabel="Cerrar aviso">
-          <Ionicons name="close" size={20} color="#64748b" />
+          <Ionicons name="close" size={20} color={UniLifeTheme.swatches.hex_64748b} />
         </TouchableOpacity>
       )}
     </View>
@@ -153,38 +158,70 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     paddingHorizontal: 14,
     borderRadius: 14,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: UniLifeTheme.swatches.hex_ffffff,
     borderWidth: 1,
-    borderColor: "#e5e7eb",
-    shadowColor: "#000",
+    borderColor: UniLifeTheme.swatches.hex_e5e7eb,
+    shadowColor: UniLifeTheme.swatches.hex_000,
     shadowOpacity: 0.12,
     shadowRadius: 12,
     shadowOffset: { width: 0, height: 4 },
     zIndex: 1000,
   },
+  installFloat: {
+    position: "absolute",
+    right: 14,
+    bottom: 76,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    padding: 5,
+    borderRadius: 18,
+    backgroundColor: UniLifeTheme.swatches.hex_fff,
+    borderWidth: 1,
+    borderColor: UniLifeTheme.swatches.hex_e5e7eb,
+    shadowColor: UniLifeTheme.swatches.hex_000,
+    shadowOpacity: 0.16,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 5 },
+    elevation: 8,
+    zIndex: 1000,
+  },
+  installFloatDesktop: { bottom: 92, right: 24 },
+  installAction: {
+    minHeight: 44,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    paddingHorizontal: 15,
+    borderRadius: 14,
+    backgroundColor: UniLifeTheme.swatches.hex_324f40,
+  },
+  installActionText: { color: UniLifeTheme.swatches.hex_fff, fontSize: 13, fontWeight: "700" },
+  installClose: { width: 34, height: 40, alignItems: "center", justifyContent: "center" },
   offline: {
-    backgroundColor: "#334155",
-    borderColor: "#334155",
+    backgroundColor: UniLifeTheme.swatches.hex_334155,
+    borderColor: UniLifeTheme.swatches.hex_334155,
   },
   offlineText: {
     flex: 1,
-    color: "#fff",
+    color: UniLifeTheme.swatches.hex_fff,
     fontSize: 13,
   },
   text: {
     flex: 1,
-    color: "#1f2937",
+    color: UniLifeTheme.swatches.hex_1f2937,
     fontSize: 13,
     lineHeight: 18,
   },
   action: {
-    backgroundColor: "#324F40",
+    backgroundColor: UniLifeTheme.swatches.hex_324f40,
     borderRadius: 10,
     paddingVertical: 7,
     paddingHorizontal: 14,
   },
   actionText: {
-    color: "#fff",
+    color: UniLifeTheme.swatches.hex_fff,
     fontWeight: "600",
     fontSize: 13,
   },

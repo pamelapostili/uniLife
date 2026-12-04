@@ -16,6 +16,7 @@
     "expo-constants": "~56.0.16",
     "expo-device": "~56.0.4",
     "expo-document-picker": "~56.0.4",
+    "expo-file-system": "~56.0.11",
     "expo-font": "~56.0.5",
     "expo-glass-effect": "~56.0.4",
     "expo-image": "~56.0.13",
@@ -44,10 +45,14 @@
     "react-native-vector-icons": "^10.3.0",
     "react-native-web": "~0.21.0",
     "react-native-worklets": "0.8.3",
-    "serve": "^14.2.6"
+    "serve": "^14.2.6",
+    "xlsx": "^0.18.5"
   },
   "devDependencies": {
     "@types/react": "~19.2.2",
+    "eslint": "^9.39.5",
+    "eslint-config-expo": "~56.0.4",
+    "gh-pages": "^6.3.0",
     "typescript": "~6.0.3"
   },
   "scripts": {
@@ -57,7 +62,9 @@
     "ios": "expo run:ios",
     "web": "expo start --web",
     "lint": "expo lint",
-    "build": "expo export --platform web"
+    "build": "expo export --platform web",
+    "importar-convenios": "node scripts/importar_convenios.js",
+    "crear-cuentas-exposicion": "node scripts/crear_cuentas_exposicion.js"
   },
   "private": true
 }

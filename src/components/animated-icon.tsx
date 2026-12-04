@@ -1,3 +1,4 @@
+import { UniLifeTheme } from "@/constants/theme";
 import { Image } from 'expo-image';
 import { useState } from 'react';
 import { Dimensions, StyleSheet, View } from 'react-native';
@@ -119,14 +120,14 @@ const styles = StyleSheet.create({
   },
   background: {
     borderRadius: 40,
-    experimental_backgroundImage: `linear-gradient(180deg, #3C9FFE, #0274DF)`,
+    experimental_backgroundImage: `linear-gradient(180deg, ${UniLifeTheme.brand.primary}, ${UniLifeTheme.brand.accent})`,
     width: 128,
     height: 128,
     position: 'absolute',
   },
   backgroundSolidColor: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: '#208AEF',
+    backgroundColor: UniLifeTheme.swatches.hex_208aef,
     zIndex: 1000,
   },
 });

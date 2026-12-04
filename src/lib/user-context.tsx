@@ -23,6 +23,16 @@ type UserContextValue = {
 
 const UserContext = createContext<UserContextValue | undefined>(undefined);
 
+function makeFallbackProfile(userId: string, email?: string | null, metadataFullName?: string | null): Profile {
+  return {
+    id: userId,
+    full_name: metadataFullName || (email ? email.split("@")[0] : "Usuario"),
+    avatar_url: `https://api.dicebear.com/6.x/initials/svg?seed=${encodeURIComponent(email ?? "user")}`,
+    bio: "Este usuario aún no tiene biografía.",
+    interests: ["Lectura", "Tecnología", "Café"],
+  };
+}
+
 async function fetchProfile(userId: string, email?: string | null, metadataFullName?: string | null): Promise<Profile> {
   const { data, error } = await supabase
     .from("profiles")
@@ -34,15 +44,7 @@ async function fetchProfile(userId: string, email?: string | null, metadataFullN
     return data as Profile;
   }
 
-  const fallback: Profile = {
-    id: userId,
-    full_name: metadataFullName || (email ? email.split("@")[0] : "Usuario"),
-    avatar_url: `https://api.dicebear.com/6.x/initials/svg?seed=${encodeURIComponent(
-      email ?? "user"
-    )}`,
-    bio: "Este usuario aún no tiene biografía.",
-    interests: ["Lectura", "Tecnología", "Café"],
-  };
+  const fallback = makeFallbackProfile(userId, email, metadataFullName);
 
   // No existía la fila en la BD (p. ej. primer login tras confirmar cuenta): la creamos de verdad.
   const { error: upsertError } = await supabase.from("profiles").upsert({
@@ -68,46 +70,64 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     let mounted = true;
+    let sessionTimeout: ReturnType<typeof setTimeout> | undefined;
+    let profileRequestId = 0;
 
-    async function loadSession() {
-      const { data } = await supabase.auth.getSession();
-      if (!mounted) {
-        return;
-      }
-      setSession(data.session);
-      setUser(data.session?.user ?? null);
-
-      if (data.session?.user) {
-        const profileData = await fetchProfile(
-          data.session.user.id,
-          data.session.user.email,
-          data.session.user.user_metadata?.full_name
-        );
-        if (mounted) {
-          setProfile(profileData);
-        }
-      } else {
-        setProfile(null);
-      }
-
-      setLoading(false);
+    function refreshProfileInBackground(nextUser: User) {
+      const requestId = ++profileRequestId;
+      // Primero se pinta un perfil básico. La app no debe esperar la consulta
+      // de la tabla profiles para quitar el cargador de inicio.
+      setProfile(makeFallbackProfile(nextUser.id, nextUser.email, nextUser.user_metadata?.full_name));
+      // La consulta se inicia después del callback de Auth para evitar esperar
+      // trabajo de red mientras Supabase está notificando el cambio de sesión.
+      setTimeout(() => {
+        if (!mounted || requestId !== profileRequestId) return;
+        void fetchProfile(nextUser.id, nextUser.email, nextUser.user_metadata?.full_name)
+          .then((nextProfile) => {
+            if (mounted && requestId === profileRequestId) setProfile(nextProfile);
+          })
+          .catch((error) => console.warn("[profiles.load] No se pudo cargar el perfil; se conserva el perfil básico.", error));
+      }, 0);
     }
 
-    loadSession();
+    async function loadSession() {
+      try {
+        const sessionRequest = supabase.auth.getSession();
+        const { data } = await Promise.race([
+          sessionRequest,
+          new Promise<never>((_, reject) => {
+            sessionTimeout = setTimeout(() => reject(new Error("La lectura de sesión excedió el tiempo de espera.")), 10000);
+          }),
+        ]);
+        if (!mounted) return;
+
+        setSession(data.session);
+        setUser(data.session?.user ?? null);
+        if (data.session?.user) refreshProfileInBackground(data.session.user);
+        else setProfile(null);
+      } catch (error) {
+        if (!mounted) return;
+        console.warn("[auth.getSession] No se pudo restaurar la sesión; se abrirá UniLife sin iniciar sesión.", error);
+        setSession(null);
+        setUser(null);
+        setProfile(null);
+      } finally {
+        if (sessionTimeout) clearTimeout(sessionTimeout);
+        if (mounted) setLoading(false);
+      }
+    }
+
+    void loadSession();
 
     const { data } = supabase.auth.onAuthStateChange(
-      async (_event, newSession) => {
+      (_event, newSession) => {
         setSession(newSession);
         setUser(newSession?.user ?? null);
 
         if (newSession?.user) {
-          const profileData = await fetchProfile(
-            newSession.user.id,
-            newSession.user.email,
-            newSession.user.user_metadata?.full_name
-          );
-          setProfile(profileData);
+          refreshProfileInBackground(newSession.user);
         } else {
+          profileRequestId += 1;
           setProfile(null);
         }
       }
@@ -115,6 +135,7 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
 
     return () => {
       mounted = false;
+      if (sessionTimeout) clearTimeout(sessionTimeout);
       (data as any)?.subscription?.unsubscribe?.();
     };
   }, []);

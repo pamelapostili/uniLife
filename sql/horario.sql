@@ -5,6 +5,9 @@ CREATE TABLE IF NOT EXISTS public.horario_clases (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE DEFAULT auth.uid(),
   materia text NOT NULL,
+  grado text NOT NULL DEFAULT '',
+  grupo text NOT NULL DEFAULT '',
+  tutor text NOT NULL DEFAULT '',
   profesor text,
   salon text,
   dia smallint NOT NULL CHECK (dia BETWEEN 1 AND 7),   -- 1 = lunes ... 7 = domingo
@@ -13,6 +16,13 @@ CREATE TABLE IF NOT EXISTS public.horario_clases (
   color text,
   created_at timestamptz DEFAULT now()
 );
+
+ALTER TABLE public.horario_clases
+  ADD COLUMN IF NOT EXISTS grupo text NOT NULL DEFAULT '';
+
+ALTER TABLE public.horario_clases
+  ADD COLUMN IF NOT EXISTS grado text NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS tutor text NOT NULL DEFAULT '';
 
 CREATE INDEX IF NOT EXISTS idx_horario_clases_user ON public.horario_clases (user_id, dia, hora_inicio);
 

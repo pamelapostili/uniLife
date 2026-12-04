@@ -1,3 +1,4 @@
+import { UniLifeTheme } from "@/constants/theme";
 import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useRef } from "react";
 import { Animated, Modal, Pressable, StyleSheet, Text, TouchableOpacity, View } from "react-native";
@@ -17,9 +18,9 @@ type AppAlertProps = {
 };
 
 const THEMES: Record<AppAlertType, { color: string; light: string; icon: keyof typeof Ionicons.glyphMap }> = {
-  error: { color: "#EF3340", light: "#fdeceb", icon: "close-circle" },
-  success: { color: "#324F40", light: "#eef3e3", icon: "checkmark-circle" },
-  info: { color: "#3b7dd8", light: "#e8f1fc", icon: "information-circle" },
+  error: { color: UniLifeTheme.swatches.hex_ef3340, light: UniLifeTheme.swatches.hex_fdeceb, icon: "close-circle" },
+  success: { color: UniLifeTheme.swatches.hex_324f40, light: UniLifeTheme.swatches.hex_eef3e3, icon: "checkmark-circle" },
+  info: { color: UniLifeTheme.swatches.hex_3b7dd8, light: UniLifeTheme.swatches.hex_e8f1fc, icon: "information-circle" },
 };
 
 /**
@@ -92,7 +93,7 @@ export default function AppAlert({
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: "rgba(20,20,19,0.55)",
+    backgroundColor: UniLifeTheme.swatches.rgba_rgba_20_20_19_0_55,
     justifyContent: "center",
     alignItems: "center",
     padding: 24,
@@ -100,12 +101,12 @@ const styles = StyleSheet.create({
   card: {
     width: "100%",
     maxWidth: 360,
-    backgroundColor: "#fff",
+    backgroundColor: UniLifeTheme.swatches.hex_fff,
     borderRadius: 24,
     borderTopWidth: 6,
     padding: 28,
     alignItems: "center",
-    shadowColor: "#000",
+    shadowColor: UniLifeTheme.swatches.hex_000,
     shadowOpacity: 0.25,
     shadowRadius: 24,
     shadowOffset: { width: 0, height: 12 },
@@ -122,13 +123,13 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 19,
     fontWeight: "800",
-    color: "#141413",
+    color: UniLifeTheme.swatches.hex_141413,
     textAlign: "center",
     marginBottom: 8,
   },
   message: {
     fontSize: 15,
-    color: "#5b5a54",
+    color: UniLifeTheme.swatches.hex_5b5a54,
     textAlign: "center",
     lineHeight: 21,
     marginBottom: 22,
@@ -140,7 +141,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   buttonText: {
-    color: "#fff",
+    color: UniLifeTheme.swatches.hex_fff,
     fontWeight: "700",
     fontSize: 15,
   },
@@ -153,12 +154,12 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   buttonOutline: {
-    backgroundColor: "#fff",
+    backgroundColor: UniLifeTheme.swatches.hex_fff,
     borderWidth: 1.5,
-    borderColor: "#d8d6cf",
+    borderColor: UniLifeTheme.swatches.hex_d8d6cf,
   },
   buttonOutlineText: {
-    color: "#5b5a54",
+    color: UniLifeTheme.swatches.hex_5b5a54,
     fontWeight: "700",
     fontSize: 15,
   },

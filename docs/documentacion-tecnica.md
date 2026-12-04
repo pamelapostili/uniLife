@@ -73,7 +73,8 @@ Navegador / app instalada
 | Chats | Mensajes en tiempo real (editar y borrar), con fotos y video | `chats.tsx`, `chat/[id].tsx` |
 | Solicitudes | Un desconocido debe pedir permiso antes de escribirte | `notificaciones.tsx` |
 | Cercanos | Mapa y lista de estudiantes cerca de ti | `cercanos.tsx` |
-| Horario | Clases por día; escaneo de una foto o captura del horario con IA | `horario.tsx` |
+| Horario | Clases por día; escaneo de foto, captura o PDF del horario con IA | `horario.tsx` |
+| Profesores | Fichas académicas publicadas por administración; materias detectadas por nombre, profesor, grado, grupo y tutor, con código/Classroom individual | `profesores-admin.tsx`, `sql/profesores.sql` |
 | Asistente IA | Consejo del día según tus intereses, por qué conectar con cada persona sugerida e ideas para iniciar un chat | `index.tsx`, `chat/[id].tsx`, `lib/ia.ts` |
 
 ## 6. La app como PWA: las 12 características
@@ -115,7 +116,7 @@ Archivos de la PWA:
 
 ## 7. Base de datos
 
-PostgreSQL en Supabase con 10 tablas y 2 buckets de archivos.
+PostgreSQL en Supabase con 12 tablas y 2 buckets de archivos.
 
 | Tabla | Para qué sirve | Relaciones |
 |---|---|---|
@@ -128,7 +129,10 @@ PostgreSQL en Supabase con 10 tablas y 2 buckets de archivos.
 | `messages` | Mensajes, fotos y videos | `chat_id` → `chats`, `sender_id` → usuario |
 | `message_requests` | Solicitudes para chatear | `sender_id`, `receiver_id` → usuario; `chat_id` → `chats` |
 | `follows` | Seguidores | `follower_id`, `followed_id` → usuario |
-| `horario_clases` | Clases de cada estudiante | `user_id` → usuario |
+| `horario_clases` | Clases de cada estudiante con grado, grupo y tutor extraídos del encabezado | `user_id` → usuario |
+| `profesores` | Fichas académicas, datos de asesoría y materias (`materias_info`) con código y enlace de Classroom | `actualizado_por` → usuario |
+| `profesores_admins` | Cuentas autorizadas para crear y editar fichas de profesores | `user_id` → `auth.users` |
+| `materias_detectadas` | Catálogo sin duplicados de materia, profesor, grado, grupo y tutor; visible a administradores | `clave` → combinación normalizada de materia y sección |
 
 **Storage:** `avatars` (fotos de perfil) y `chat-media` (fotos y videos de los chats).
 
@@ -146,6 +150,7 @@ PostgreSQL en Supabase con 10 tablas y 2 buckets de archivos.
 | Sesiones | Token JWT que se renueva automáticamente |
 | Límite de intentos | Después de 5 intentos fallidos, el inicio de sesión se bloquea 2 minutos (`src/lib/loginLimiter.ts`). Supabase además limita las peticiones en su servidor |
 | Autorización (RLS) | Políticas de seguridad por fila: cada usuario solo lee y edita lo suyo, y solo el autor edita o borra su foro (`sql/*.sql`) |
+| Administración de profesores | Solo cuentas agregadas por responsable desde Supabase pueden editar las fichas; estudiantes solo consultan fichas publicadas |
 | Anti-spam | Los desconocidos necesitan una solicitud aceptada para escribirte |
 | Secretos | La clave de Gemini vive en los secretos de Edge Functions, no en la app |
 | Encabezados | `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy` (`public/serve.json`) |
