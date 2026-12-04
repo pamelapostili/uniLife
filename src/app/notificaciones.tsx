@@ -217,6 +217,14 @@ export default function NotificacionesScreen() {
           <Text style={[styles.headingSubtitle, { color: palette.textMuted }]}>Solicitudes para conversar contigo</Text>
         </View>
         {!!items.length && <View style={styles.countBadge}><Text style={styles.countText}>{items.length}</Text></View>}
+        <TouchableOpacity
+          onPress={() => router.push("/notificaciones-ajustes")}
+          style={{ marginLeft: 8, width: 40, height: 40, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: palette.surfaceMuted }}
+          accessibilityRole="button"
+          accessibilityLabel="Ajustes y actividad de notificaciones"
+        >
+          <Ionicons name="settings-outline" size={19} color={palette.text} />
+        </TouchableOpacity>
       </View>
 
       <FlatList

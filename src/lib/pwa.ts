@@ -111,6 +111,8 @@ export async function requestNotificationPermission(): Promise<boolean> {
 export async function notify(title: string, body: string, url = "/", tag?: string) {
   if (notificationPermission() !== "granted" || !document.hidden) return;
   const reg = await navigator.serviceWorker?.getRegistration();
+  // Si este navegador ya recibe push del servidor, ese aviso llega solo: no lo duplicamos.
+  if (await reg?.pushManager?.getSubscription()) return;
   const basePath = window.location.pathname.startsWith("/uniLife-aparte") ? "/uniLife-aparte" : "";
   const targetUrl = `${basePath}${url.startsWith("/") ? url : `/${url}`}`;
   const options: NotificationOptions = { body, tag, icon: "/icons/icon-192.png", badge: "/icons/icon-192.png", data: { url: targetUrl } };

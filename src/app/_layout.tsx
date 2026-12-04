@@ -12,11 +12,12 @@ import { UniLifeTheme } from "../constants/theme";
 import { notify } from "../lib/pwa";
 import { supabase } from "../lib/supabase";
 import { ThemePreferenceProvider } from "../lib/theme-preference";
+import { usePushBootstrap } from "../lib/use-push-bootstrap";
 import { UserProvider, useUser } from "../lib/user-context";
 
 // Rutas que se navegan "hacia adentro" (no son raíz de un tab) y por lo
 // tanto muestran flecha de regreso en el encabezado global en vez del logo.
-const BACK_ROUTES = new Set(["usuario/[id]", "nuevo-chat", "horario", "cv-empleo", "empleo-entrevista", "empleo-mapa", "empleo-alertas", "profesores-admin"]);
+const BACK_ROUTES = new Set(["usuario/[id]", "nuevo-chat", "horario", "cv-empleo", "empleo-entrevista", "empleo-mapa", "empleo-alertas", "profesores-admin", "notificaciones-ajustes"]);
 // La portada pública no usa el encabezado de la aplicación. Las pantallas de
 // conversación y grupo conservan su encabezado propio debajo del encabezado global.
 const OWN_HEADER_ROUTES = new Set(["landing"]);
@@ -69,6 +70,7 @@ function AppTabs() {
   const [chatCount, setChatCount] = useState(0);
   const shellWidth = Math.min(width, UniLifeTheme.layout.contentMax);
   const pageBackground = dark ? UniLifeTheme.dark.background : UniLifeTheme.light.background;
+  usePushBootstrap(user?.id);
 
   useEffect(() => {
     if (!user) {
@@ -246,6 +248,7 @@ function AppTabs() {
       />
 
       <Tabs.Screen name="profesores-admin" options={{ href: null }} />
+      <Tabs.Screen name="notificaciones-ajustes" options={{ href: null }} />
 
       <Tabs.Screen
         name="nuevo-chat"

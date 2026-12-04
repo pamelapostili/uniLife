@@ -5,7 +5,9 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "expo-router";
 import { ActivityIndicator, Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { notify, notificationPermission, requestNotificationPermission } from "../lib/pwa";
+import { activarPush, guardarPreferencias } from "../lib/push";
 import { supabase } from "../lib/supabase";
+import { useUser } from "../lib/user-context";
 import demoOffers from "../lib/empleo-demo.json";
 
 const CAREER_KEY = "unilife:empleo:alerta:carrera";
@@ -15,6 +17,7 @@ const careers = Array.from(new Set((demoOffers as { carrera: string }[]).map((it
 
 export default function EmpleoAlertasScreen() {
   const router = useRouter();
+  const { user } = useUser();
   const [career, setCareer] = useState("");
   const [enabled, setEnabled] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -57,6 +60,21 @@ export default function EmpleoAlertasScreen() {
     setBusy(true);
     await AsyncStorage.multiSet([[CAREER_KEY, career.trim()], [ENABLED_KEY, "true"]]);
     setEnabled(true);
+    // Con sesión iniciada, la alerta también se guarda en el servidor: el push llega con la app cerrada.
+    if (user) {
+      try {
+        await guardarPreferencias(user.id, { empleo: true, carrera_empleo: career.trim() });
+        const estado = await activarPush(user.id, true);
+        setPermission(notificationPermission());
+        setLatest(estado === "activo"
+          ? "Listo. Te avisaremos de cada convenio nuevo para tu carrera, aunque tengas UniLife cerrada."
+          : "Alerta guardada. Activa las notificaciones del navegador o del teléfono para recibir el aviso.");
+        setBusy(false);
+        return;
+      } catch {
+        // Si el servidor aún no tiene notificaciones, se usa la alerta local de abajo.
+      }
+    }
     const granted = await requestNotificationPermission();
     setPermission(notificationPermission());
     if (granted) setLatest("Permiso listo. Recibirás avisos cuando UniLife detecte un nuevo convenio para tu carrera.");
@@ -66,6 +84,7 @@ export default function EmpleoAlertasScreen() {
 
   async function turnOff() {
     setBusy(true);
+    if (user) await guardarPreferencias(user.id, { carrera_empleo: null }).catch(() => undefined);
     await AsyncStorage.setItem(ENABLED_KEY, "false");
     setEnabled(false);
     setConnected(false);

@@ -2,7 +2,7 @@ import { UniLifeTheme } from "@/constants/theme";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -30,6 +30,8 @@ export default function LoginScreen() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const passwordRef = useRef<TextInput>(null);
+  const confirmRef = useRef<TextInput>(null);
   const [isSignUp, setIsSignUp] = useState(params.mode === "signup");
   const [acceptedPrivacy, setAcceptedPrivacy] = useState(false);
   const [alertInfo, setAlertInfo] = useState<{ title: string; message?: string; type: AppAlertType } | null>(null);
@@ -123,6 +125,12 @@ export default function LoginScreen() {
       await ensureProfile(data.user.id, data.user.user_metadata?.full_name);
       router.replace("/");
     }
+  }
+
+  // Enter en el teclado (o "Ir" en el celular) envía el formulario, igual que el botón.
+  function submitForm() {
+    if (loading) return;
+    void (isSignUp ? handleSignUp() : handleLogin());
   }
 
   async function handleSignUp() {
@@ -277,16 +285,24 @@ export default function LoginScreen() {
           placeholder="Correo electrónico o teléfono"
           autoCapitalize="none"
           keyboardType="email-address"
+          autoComplete="username"
           value={emailOrPhone}
           onChangeText={setEmailOrPhone}
+          returnKeyType="next"
+          submitBehavior="submit"
+          onSubmitEditing={() => passwordRef.current?.focus()}
         />
 
         <TextInput
+          ref={passwordRef}
           style={styles.input}
           placeholder="Contraseña"
           secureTextEntry
+          autoComplete={isSignUp ? "new-password" : "current-password"}
           value={password}
           onChangeText={setPassword}
+          returnKeyType={isSignUp ? "next" : "go"}
+          onSubmitEditing={() => (isSignUp ? confirmRef.current?.focus() : submitForm())}
         />
 
         {isSignUp && (
@@ -298,10 +314,14 @@ export default function LoginScreen() {
         {isSignUp && (
           <TextInput
             style={styles.input}
+            ref={confirmRef}
             placeholder="Confirmar contraseña"
             secureTextEntry
+            autoComplete="new-password"
             value={confirmPassword}
             onChangeText={setConfirmPassword}
+            returnKeyType="go"
+            onSubmitEditing={submitForm}
           />
         )}
 
