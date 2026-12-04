@@ -1,10 +1,7 @@
 import { useColorScheme } from "@/hooks/use-color-scheme";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import { useEffect, useState } from "react";
-import { UniLifeTheme } from "../constants/theme";
-import PageFooter from "../components/PageFooter";
-import { useMainColumnCardStyle } from "../components/pageCard";
+import { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -13,13 +10,22 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   TouchableOpacity,
-  View} from "react-native";
+  View,
+} from "react-native";
+import PageFooter from "../components/PageFooter";
+import { useMainColumnCardStyle } from "../components/pageCard";
+import { UniLifeTheme } from "../constants/theme";
 
-import { fetchRequestInfoBulk, RequestInfo, sendMessageRequest } from "../lib/messageRequests";
 import { INTERESES } from "../lib/intereses";
+import {
+  fetchRequestInfoBulk,
+  RequestInfo,
+  sendMessageRequest,
+} from "../lib/messageRequests";
 import { supabase } from "../lib/supabase";
 import { useUser } from "../lib/user-context";
 
@@ -33,8 +39,33 @@ const categorias = [
   "Ayuda",
 ];
 
+const LUGARES_CAMPUS = [
+  "Sin ubicación",
+  "Biblioteca Central",
+  "Cafetería Principal",
+  "Edificio K5 (TI)",
+  "Explanada / Plaza",
+  "Canchas Deportivas",
+  "Auditorio",
+];
+
+const REACCIONES_UNI = [
+  { id: "sirve", emoji: "💡", label: "Me sirve" },
+  { id: "voy", emoji: "🙋", label: "Voy" },
+  { id: "apoyo", emoji: "🫡", label: "Apoyo" },
+];
+
+interface OpcionEncuesta {
+  id: string;
+  texto: string;
+  votos: number;
+}
+
 function tiempoRelativo(value: string) {
-  const minutes = Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 60_000));
+  const minutes = Math.max(
+    0,
+    Math.floor((Date.now() - new Date(value).getTime()) / 60_000),
+  );
   if (!Number.isFinite(minutes)) return "";
   if (minutes < 1) return "ahora";
   if (minutes < 60) return `hace ${minutes} min`;
@@ -43,285 +74,387 @@ function tiempoRelativo(value: string) {
   return `hace ${Math.floor(hours / 24)} d`;
 }
 
+// Formatea el correo institucional para mostrar un nombre limpio en lugar del correo completo
+function formatearAutor(autor?: string, esAnonimo?: boolean) {
+  if (esAnonimo) return "Estudiante Anónimo • UTP";
+  if (!autor) return "Estudiante";
+  if (autor.includes("@")) {
+    const alias = autor.split("@")[0];
+    return `@${alias}`;
+  }
+  return autor;
+}
+
 export default function ForosScreen() {
   const { user, loading } = useUser();
   const dark = useColorScheme() === "dark";
   const palette = dark ? UniLifeTheme.dark : UniLifeTheme.light;
   const mainColumnCardStyle = useMainColumnCardStyle(palette);
   const router = useRouter();
+
   const [fetching, setFetching] = useState(true);
   const [busqueda, setBusqueda] = useState("");
   const [categoria, setCategoria] = useState("Todos");
   const [interesesFiltro, setInteresesFiltro] = useState<string[]>([]);
-  const [authorInterests, setAuthorInterests] = useState<Record<string, string[]>>({});
-  const [requestInfoMap, setRequestInfoMap] = useState<Record<string, RequestInfo>>({});
+  const [soloResueltos, setSoloResueltos] = useState(false);
+
+  const [authorInterests, setAuthorInterests] = useState<
+    Record<string, string[]>
+  >({});
+  const [requestInfoMap, setRequestInfoMap] = useState<
+    Record<string, RequestInfo>
+  >({});
   const [mensajeBusy, setMensajeBusy] = useState<string | null>(null);
 
-const [foros, setForos] = useState<any[]>([]);
-const [likedForumIds, setLikedForumIds] = useState<Set<string>>(new Set());
-const [likingForumIds, setLikingForumIds] = useState<Set<string>>(new Set());
+  const [foros, setForos] = useState<any[]>([]);
+  const [likedForumIds, setLikedForumIds] = useState<Set<string>>(new Set());
+  const [likingForumIds, setLikingForumIds] = useState<Set<string>>(new Set());
 
+  // Estados locales para reacciones rápidas y votos de encuesta en sesión
+  const [reaccionesUsuario, setReaccionesUsuario] = useState<
+    Record<string, string>
+  >({});
+  const [votosEncuestaUsuario, setVotosEncuestaUsuario] = useState<
+    Record<string, string>
+  >({});
+
+  // Estados del Modal Crear / Editar
   const [titulo, setTitulo] = useState("");
   const [descripcion, setDescripcion] = useState("");
   const [categoriaNueva, setCategoriaNueva] = useState("Eventos");
+  const [ubicacionNueva, setUbicacionNueva] = useState("Sin ubicación");
+  const [esAnonimoNuevo, setEsAnonimoNuevo] = useState(false);
+  const [usarEncuesta, setUsarEncuesta] = useState(false);
+  const [opcionesEncuestaInput, setOpcionesEncuestaInput] = useState<string[]>([
+    "",
+    "",
+  ]);
+
   const [modalVisible, setModalVisible] = useState(false);
   const [modoEdicion, setModoEdicion] = useState(false);
   const [foroEditando, setForoEditando] = useState<any>(null);
 
+  // Estados del Modal de Respuestas
   const [modalRespuestas, setModalRespuestas] = useState(false);
-const [foroSeleccionado, setForoSeleccionado] = useState<any>(null);
-const [respuestas, setRespuestas] = useState<any[]>([]);
-const [nuevaRespuesta, setNuevaRespuesta] = useState("");
+  const [foroSeleccionado, setForoSeleccionado] = useState<any>(null);
+  const [respuestas, setRespuestas] = useState<any[]>([]);
+  const [nuevaRespuesta, setNuevaRespuesta] = useState("");
 
   const cargarForos = async () => {
-  setFetching(true);
+    setFetching(true);
 
-  const { data, error } = await supabase
-    .from("foros")
-    .select("*")
-    .order("creado", { ascending: false });
+    const { data, error } = await supabase
+      .from("foros")
+      .select("*")
+      .order("creado", { ascending: false });
 
-  if (error) {
-    console.error("[foros.select]", error.message);
-    alert(error.message);
+    if (error) {
+      console.error("[foros.select]", error.message);
+      alert(error.message);
+      setFetching(false);
+      return;
+    }
+
+    setForos(data ?? []);
     setFetching(false);
-    return;
-  }
 
-  setForos(data ?? []);
-  setFetching(false);
+    if (user && data?.length) {
+      const { data: likes } = await supabase
+        .from("likes_foros")
+        .select("foro_id")
+        .eq("user_id", user.id)
+        .in(
+          "foro_id",
+          data.map((foro: any) => foro.id),
+        );
+      setLikedForumIds(
+        new Set((likes ?? []).map((like: any) => String(like.foro_id))),
+      );
+    } else {
+      setLikedForumIds(new Set());
+    }
 
-  if (user && data?.length) {
-    const { data: likes } = await supabase
-      .from("likes_foros")
-      .select("foro_id")
-      .eq("user_id", user.id)
-      .in("foro_id", data.map((foro: any) => foro.id));
-    setLikedForumIds(new Set((likes ?? []).map((like: any) => String(like.foro_id))));
-  } else {
-    setLikedForumIds(new Set());
-  }
+    const authorIds = Array.from(
+      new Set(
+        (data ?? []).map((f: any) => f.user_id).filter((id: any) => !!id),
+      ),
+    ) as string[];
 
-  const authorIds = Array.from(
-    new Set((data ?? []).map((f: any) => f.user_id).filter((id: any) => !!id))
-  ) as string[];
+    if (user && authorIds.length > 0) {
+      const [{ data: perfiles }, reqMap] = await Promise.all([
+        supabase.from("profiles").select("id, interests").in("id", authorIds),
+        fetchRequestInfoBulk(user.id, authorIds),
+      ]);
 
-  if (user && authorIds.length > 0) {
-    const [{ data: perfiles }, reqMap] = await Promise.all([
-      supabase.from("profiles").select("id, interests").in("id", authorIds),
-      fetchRequestInfoBulk(user.id, authorIds),
-    ]);
-
-    const interestsMap: Record<string, string[]> = {};
-    (perfiles ?? []).forEach((p: any) => {
-      interestsMap[p.id] = p.interests ?? [];
-    });
-    setAuthorInterests(interestsMap);
-    setRequestInfoMap(reqMap);
-  } else {
-    setAuthorInterests({});
-    setRequestInfoMap({});
-  }
-};
-
-useEffect(() => {
-  if (!loading && !user) {
-    setFetching(false);
-    router.replace("/login");
-    return;
-  }
-
-  if (user) {
-    cargarForos();
-  }
-}, [loading, user]);
-
-// Tiempo real: publicaciones nuevas, ediciones, borrados, likes y respuestas.
-useEffect(() => {
-  if (!user) return;
-  const channel = supabase
-    .channel("foros-realtime")
-    .on("postgres_changes", { event: "*", schema: "public", table: "foros" }, () => cargarForos())
-    .subscribe();
-  return () => { void supabase.removeChannel(channel); };
-}, [user]);
-
-// Mientras el modal de respuestas está abierto, las respuestas nuevas de
-// otros usuarios aparecen solas (sin tener que cerrar y volver a abrir).
-useEffect(() => {
-  if (!modalRespuestas || !foroSeleccionado) return;
-
-  const channel = supabase
-    .channel(`respuestas-${foroSeleccionado.id}`)
-    .on(
-      "postgres_changes",
-      { event: "INSERT", schema: "public", table: "respuestas", filter: `foro_id=eq.${foroSeleccionado.id}` },
-      (payload) => {
-        setRespuestas((prev) => [payload.new, ...prev]);
-      }
-    )
-    .subscribe();
-
-  return () => {
-    supabase.removeChannel(channel);
+      const interestsMap: Record<string, string[]> = {};
+      (perfiles ?? []).forEach((p: any) => {
+        interestsMap[p.id] = p.interests ?? [];
+      });
+      setAuthorInterests(interestsMap);
+      setRequestInfoMap(reqMap);
+    } else {
+      setAuthorInterests({});
+      setRequestInfoMap({});
+    }
   };
-}, [modalRespuestas, foroSeleccionado]);
 
-function toggleInteresFiltro(interes: string) {
-  setInteresesFiltro((prev) =>
-    prev.includes(interes) ? prev.filter((i) => i !== interes) : [...prev, interes]
-  );
-}
+  useEffect(() => {
+    if (!loading && !user) {
+      setFetching(false);
+      router.replace("/login");
+      return;
+    }
 
-async function handleMensajeAutor(authorId: string) {
-  if (!user) return;
-  const info = requestInfoMap[authorId] ?? {};
+    if (user) {
+      cargarForos();
+    }
+  }, [loading, user]);
 
-  const accepted = info.mine?.status === "accepted" || info.theirs?.status === "accepted";
-  if (accepted) {
-    const chatId = info.mine?.chat_id ?? info.theirs?.chat_id;
-    if (chatId) router.push(`/chat/${chatId}`);
-    return;
+  useEffect(() => {
+    if (!user) return;
+    const channel = supabase
+      .channel("foros-realtime")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "foros" },
+        () => cargarForos(),
+      )
+      .subscribe();
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [user]);
+
+  useEffect(() => {
+    if (!modalRespuestas || !foroSeleccionado) return;
+
+    const channel = supabase
+      .channel(`respuestas-${foroSeleccionado.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "respuestas",
+          filter: `foro_id=eq.${foroSeleccionado.id}`,
+        },
+        () => {
+          void verRespuestas(foroSeleccionado);
+        },
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [modalRespuestas, foroSeleccionado]);
+
+  // Top 3 tendencias del campus (foros con más actividad)
+  const tendencias = useMemo(() => {
+    return [...foros]
+      .sort(
+        (a, b) =>
+          (b.respuestas ?? 0) +
+          (b.likes ?? 0) -
+          ((a.respuestas ?? 0) + (a.likes ?? 0)),
+      )
+      .slice(0, 3);
+  }, [foros]);
+
+  function toggleInteresFiltro(interes: string) {
+    setInteresesFiltro((prev) =>
+      prev.includes(interes)
+        ? prev.filter((i) => i !== interes)
+        : [...prev, interes],
+    );
   }
 
-  if (info.theirs?.status === "pending") {
-    router.push("/notificaciones");
-    return;
+  async function handleMensajeAutor(authorId: string) {
+    if (!user) return;
+    const info = requestInfoMap[authorId] ?? {};
+
+    const accepted =
+      info.mine?.status === "accepted" || info.theirs?.status === "accepted";
+    if (accepted) {
+      const chatId = info.mine?.chat_id ?? info.theirs?.chat_id;
+      if (chatId) router.push(`/chat/${chatId}`);
+      return;
+    }
+
+    if (info.theirs?.status === "pending") {
+      router.push("/notificaciones");
+      return;
+    }
+
+    if (info.mine?.status === "pending") {
+      return;
+    }
+
+    setMensajeBusy(authorId);
+    const { error } = await sendMessageRequest(user.id, authorId);
+    if (!error) {
+      setRequestInfoMap((prev) => ({
+        ...prev,
+        [authorId]: {
+          ...prev[authorId],
+          mine: { status: "pending", chat_id: null },
+        },
+      }));
+    }
+    setMensajeBusy(null);
   }
 
-  if (info.mine?.status === "pending") {
-    return;
+  function mensajeAutorLabel(authorId: string) {
+    const info = requestInfoMap[authorId] ?? {};
+    if (info.mine?.status === "accepted" || info.theirs?.status === "accepted")
+      return "Chatear";
+    if (info.theirs?.status === "pending") return "Responder";
+    if (info.mine?.status === "pending") return "Enviado";
+    return "Mensaje";
   }
 
-  setMensajeBusy(authorId);
-  const { error } = await sendMessageRequest(user.id, authorId);
-  if (!error) {
-    setRequestInfoMap((prev) => ({
-      ...prev,
-      [authorId]: { ...prev[authorId], mine: { status: "pending", chat_id: null } },
-    }));
-  }
-  setMensajeBusy(null);
-}
+  const editarForo = (foro: any) => {
+    setModoEdicion(true);
+    setForoEditando(foro);
 
-function mensajeAutorLabel(authorId: string) {
-  const info = requestInfoMap[authorId] ?? {};
-  if (info.mine?.status === "accepted" || info.theirs?.status === "accepted") return "Chatear";
-  if (info.theirs?.status === "pending") return "Responder";
-  if (info.mine?.status === "pending") return "Enviado";
-  return "Mensaje";
-}
+    setTitulo(foro.titulo);
+    setDescripcion(foro.descripcion);
+    setCategoriaNueva(foro.categoria);
+    setUbicacionNueva(foro.ubicacion_campus || "Sin ubicación");
+    setEsAnonimoNuevo(Boolean(foro.es_anonimo));
 
-const editarForo = (foro: any) => {
-  setModoEdicion(true);
-  setForoEditando(foro);
+    if (
+      Array.isArray(foro.encuesta_opciones) &&
+      foro.encuesta_opciones.length > 0
+    ) {
+      setUsarEncuesta(true);
+      setOpcionesEncuestaInput(
+        foro.encuesta_opciones.map((o: OpcionEncuesta) => o.texto),
+      );
+    } else {
+      setUsarEncuesta(false);
+      setOpcionesEncuestaInput(["", ""]);
+    }
 
-  setTitulo(foro.titulo);
-  setDescripcion(foro.descripcion);
-  setCategoriaNueva(foro.categoria);
+    setModalVisible(true);
+  };
 
-  setModalVisible(true);
-};
+  const eliminarForo = async (id: number) => {
+    const { error } = await supabase.from("foros").delete().eq("id", id);
 
-const eliminarForo = async (id: number) => {
-  const { error } = await supabase
-    .from("foros")
-    .delete()
-    .eq("id", id);
+    if (error) {
+      alert(error.message);
+      return;
+    }
 
-  if (error) {
-    alert(error.message);
-    return;
-  }
+    alert("Foro eliminado");
+    cargarForos();
+  };
 
-  alert("Foro eliminado");
-  cargarForos();
-};
+  const verRespuestas = async (foro: any) => {
+    setForoSeleccionado(foro);
 
-const verRespuestas = async (foro:any)=>{
+    const { data, error } = await supabase
+      .from("respuestas")
+      .select("*")
+      .eq("foro_id", foro.id)
+      .order("creado", { ascending: false });
 
-  setForoSeleccionado(foro);
+    if (error) {
+      alert(error.message);
+      return;
+    }
 
-  const {data,error}=await supabase
-    .from("respuestas")
-    .select("*")
-    .eq("foro_id",foro.id)
-    .order("creado",{ascending:false});
+    // Ordenar poniendo primero la respuesta marcada como solución verificada
+    const ordenadas = (data ?? []).sort((a: any, b: any) => {
+      if (a.es_solucion && !b.es_solucion) return -1;
+      if (!a.es_solucion && b.es_solucion) return 1;
+      return 0;
+    });
 
+    setRespuestas(ordenadas);
+    setModalRespuestas(true);
+  };
 
-  if(error){
-    alert(error.message);
-    return;
-  }
+  const marcarSolucion = async (respuesta: any) => {
+    if (!foroSeleccionado || foroSeleccionado.user_id !== user?.id) return;
 
+    const nuevoEstado = !respuesta.es_solucion;
 
-  setRespuestas(data ?? []);
-  setModalRespuestas(true);
-};
+    // Actualizar en estado local inmediato para respuesta instantánea
+    setRespuestas((prev) =>
+      prev.map((r) => ({
+        ...r,
+        es_solucion: r.id === respuesta.id ? nuevoEstado : false,
+      })),
+    );
 
-const agregarRespuesta = async () => {
+    // Intentar guardar en Supabase si la columna existe
+    const { error } = await supabase
+      .from("respuestas")
+      .update({ es_solucion: nuevoEstado })
+      .eq("id", respuesta.id);
 
-  if (!nuevaRespuesta.trim()) {
-    return;
-  }
+    if (error) {
+      console.warn("[respuestas.solucion]", error.message);
+    }
+  };
 
-  if (!user) {
-    alert("Inicia sesión");
-    return;
-  }
+  const agregarRespuesta = async () => {
+    if (!nuevaRespuesta.trim()) return;
 
+    if (!user) {
+      alert("Inicia sesión");
+      return;
+    }
 
-  // guardar respuesta
-  const { error } = await supabase
-    .from("respuestas")
-    .insert({
+    const { error } = await supabase.from("respuestas").insert({
       foro_id: foroSeleccionado.id,
       user_id: user.id,
       autor: user.email,
-      mensaje: nuevaRespuesta.trim()
+      mensaje: nuevaRespuesta.trim(),
     });
 
+    if (error) {
+      alert(error.message);
+      return;
+    }
 
-  if(error){
-    alert(error.message);
-    return;
-  }
+    await supabase
+      .from("foros")
+      .update({
+        respuestas: (foroSeleccionado.respuestas ?? 0) + 1,
+      })
+      .eq("id", foroSeleccionado.id);
 
+    setNuevaRespuesta("");
+    verRespuestas(foroSeleccionado);
+  };
 
-  // aumentar contador del foro
-  await supabase
-    .from("foros")
-    .update({
-      respuestas: (foroSeleccionado.respuestas ?? 0) + 1
-    })
-    .eq("id", foroSeleccionado.id);
+  const darLike = async (foro: any) => {
+    if (!user) return;
+    const foroId = String(foro.id);
+    if (likedForumIds.has(foroId) || likingForumIds.has(foroId)) return;
 
+    setLikingForumIds((prev) => new Set(prev).add(foroId));
 
-  setNuevaRespuesta("");
-
-  verRespuestas(foroSeleccionado);
-
-};
-
-const darLike = async (foro: any) => {
-
-  if (!user) return;
-  const foroId = String(foro.id);
-  if (likedForumIds.has(foroId) || likingForumIds.has(foroId)) return;
-
-  setLikingForumIds((prev) => new Set(prev).add(foroId));
-
-  const { error } = await supabase
-    .from("likes_foros")
-    .insert({
+    const { error } = await supabase.from("likes_foros").insert({
       foro_id: foro.id,
       user_id: user.id,
     });
 
-  if (error) {
+    if (error) {
+      if (error.code === "23505") {
+        setLikedForumIds((prev) => new Set(prev).add(foroId));
+        setLikingForumIds((prev) => {
+          const next = new Set(prev);
+          next.delete(foroId);
+          return next;
+        });
+        return;
+      }
 
-    if (error.code === "23505") {
-      setLikedForumIds((prev) => new Set(prev).add(foroId));
+      alert(error.message);
       setLikingForumIds((prev) => {
         const next = new Set(prev);
         next.delete(foroId);
@@ -330,264 +463,568 @@ const darLike = async (foro: any) => {
       return;
     }
 
-    alert(error.message);
+    setLikedForumIds((prev) => new Set(prev).add(foroId));
+
+    await supabase
+      .from("foros")
+      .update({
+        likes: (foro.likes ?? 0) + 1,
+      })
+      .eq("id", foro.id);
+
+    cargarForos();
     setLikingForumIds((prev) => {
       const next = new Set(prev);
       next.delete(foroId);
       return next;
     });
-    return;
-  }
+  };
 
-  setLikedForumIds((prev) => new Set(prev).add(foroId));
+  const votarEnEncuesta = async (foro: any, opcionId: string) => {
+    const foroKey = String(foro.id);
+    if (votosEncuestaUsuario[foroKey]) return; // Ya votó en esta sesión
 
-  await supabase
-    .from("foros")
-    .update({
-      likes: (foro.likes ?? 0) + 1
-    })
-    .eq("id", foro.id);
+    const opcionesActuales: OpcionEncuesta[] = Array.isArray(
+      foro.encuesta_opciones,
+    )
+      ? foro.encuesta_opciones
+      : [];
 
-  cargarForos();
-  setLikingForumIds((prev) => {
-    const next = new Set(prev);
-    next.delete(foroId);
-    return next;
-  });
-};
+    const actualizadas = opcionesActuales.map((op) =>
+      op.id === opcionId ? { ...op, votos: (op.votos ?? 0) + 1 } : op,
+    );
 
+    setVotosEncuestaUsuario((prev) => ({ ...prev, [foroKey]: opcionId }));
+    setForos((prev) =>
+      prev.map((item) =>
+        item.id === foro.id
+          ? { ...item, encuesta_opciones: actualizadas }
+          : item,
+      ),
+    );
 
-const actualizarForo = async () => {
-  if (!foroEditando) return;
+    await supabase
+      .from("foros")
+      .update({ encuesta_opciones: actualizadas })
+      .eq("id", foro.id);
+  };
 
-  const { error } = await supabase
-    .from("foros")
-    .update({
+  const construirEncuestaPayload = (): OpcionEncuesta[] => {
+    if (!usarEncuesta) return [];
+    return opcionesEncuestaInput
+      .map((txt) => txt.trim())
+      .filter((txt) => txt.length > 0)
+      .map((txt, idx) => ({
+        id: `opt-${idx + 1}`,
+        texto: txt,
+        votos: 0,
+      }));
+  };
+
+  const actualizarForo = async () => {
+    if (!foroEditando) return;
+
+    const payloadActualizado: any = {
       titulo: titulo.trim(),
       descripcion: descripcion.trim(),
       categoria: categoriaNueva,
-    })
-    .eq("id", foroEditando.id);
+      ubicacion_campus:
+        ubicacionNueva === "Sin ubicación" ? null : ubicacionNueva,
+      es_anonimo: esAnonimoNuevo,
+      encuesta_opciones: construirEncuestaPayload(),
+    };
 
-  if (error) {
-    console.error("[foros.update]", error.message);
-    alert(error.message);
-    return;
-  }
+    let { error } = await supabase
+      .from("foros")
+      .update(payloadActualizado)
+      .eq("id", foroEditando.id);
 
-  alert("Actualizado");
-  cerrarModal();
-  cargarForos();
-};
+    // Respaldo por si aún no se agregan las columnas nuevas en Supabase
+    if (error && error.message?.includes("column")) {
+      const fallback = await supabase
+        .from("foros")
+        .update({
+          titulo: titulo.trim(),
+          descripcion: descripcion.trim(),
+          categoria: categoriaNueva,
+        })
+        .eq("id", foroEditando.id);
+      error = fallback.error;
+    }
 
-const cerrarModal = () => {
-  setModalVisible(false);
+    if (error) {
+      console.error("[foros.update]", error.message);
+      alert(error.message);
+      return;
+    }
 
-  setModoEdicion(false);
-  setForoEditando(null);
-
-  setTitulo("");
-  setDescripcion("");
-  setCategoriaNueva("Eventos");
-};
-
-const crearForo = async () => {
-
-  if (!titulo.trim() || !descripcion.trim()) {
-    alert("Completa todos los campos");
-    return;
-  }
-
-  if (!user) {
-    alert("Debes iniciar sesión");
-    return;
-  }
-
-  const nuevoForo = {
-    autor: user.email,
-    user_id: user.id,
-    titulo: titulo.trim(),
-    descripcion: descripcion.trim(),
-    categoria: categoriaNueva,
-    likes: 0,
-    respuestas: 0,
+    alert("Foro actualizado");
+    cerrarModal();
+    cargarForos();
   };
 
+  const cerrarModal = () => {
+    setModalVisible(false);
+    setModoEdicion(false);
+    setForoEditando(null);
 
-  const { error } = await supabase
-    .from("foros")
-    .insert(nuevoForo);
+    setTitulo("");
+    setDescripcion("");
+    setCategoriaNueva("Eventos");
+    setUbicacionNueva("Sin ubicación");
+    setEsAnonimoNuevo(false);
+    setUsarEncuesta(false);
+    setOpcionesEncuestaInput(["", ""]);
+  };
 
+  const crearForo = async () => {
+    if (!titulo.trim() || !descripcion.trim()) {
+      alert("Completa título y descripción");
+      return;
+    }
 
-  if (error) {
-    console.error("[foros.insert]", error.message);
-    alert(error.message);
-    return;
-  }
+    if (!user) {
+      alert("Debes iniciar sesión");
+      return;
+    }
 
-  alert("Foro creado correctamente");
+    const encuestaPayload = construirEncuestaPayload();
 
-  cerrarModal();
+    const nuevoForo: any = {
+      autor: user.email,
+      user_id: user.id,
+      titulo: titulo.trim(),
+      descripcion: descripcion.trim(),
+      categoria: categoriaNueva,
+      likes: 0,
+      respuestas: 0,
+      ubicacion_campus:
+        ubicacionNueva === "Sin ubicación" ? null : ubicacionNueva,
+      es_anonimo: esAnonimoNuevo,
+      encuesta_opciones: encuestaPayload,
+    };
 
+    let { error } = await supabase.from("foros").insert(nuevoForo);
 
-  cargarForos();
-};
+    // Si las columnas extra aún no existen en Supabase, guarda los campos base sin romper el flujo
+    if (error && error.message?.includes("column")) {
+      const fallback = await supabase.from("foros").insert({
+        autor: user.email,
+        user_id: user.id,
+        titulo: titulo.trim(),
+        descripcion: descripcion.trim(),
+        categoria: categoriaNueva,
+        likes: 0,
+        respuestas: 0,
+      });
+      error = fallback.error;
+    }
+
+    if (error) {
+      console.error("[foros.insert]", error.message);
+      alert(error.message);
+      return;
+    }
+
+    alert("Foro creado correctamente");
+    cerrarModal();
+    cargarForos();
+  };
 
   const filtrados = foros.filter((foro) => {
     const coincideTexto =
       foro.titulo.toLowerCase().includes(busqueda.toLowerCase()) ||
-      foro.descripcion.toLowerCase().includes(busqueda.toLowerCase());
+      foro.descripcion.toLowerCase().includes(busqueda.toLowerCase()) ||
+      (foro.ubicacion_campus ?? "")
+        .toLowerCase()
+        .includes(busqueda.toLowerCase());
 
     const coincideCategoria =
       categoria === "Todos" || foro.categoria === categoria;
 
-    const interesesAutor = foro.user_id ? authorInterests[foro.user_id] ?? [] : [];
+    const interesesAutor = foro.user_id
+      ? (authorInterests[foro.user_id] ?? [])
+      : [];
     const coincideIntereses =
-      interesesFiltro.length === 0 || interesesAutor.some((i) => interesesFiltro.includes(i));
+      interesesFiltro.length === 0 ||
+      interesesAutor.some((i) => interesesFiltro.includes(i));
 
-    return coincideTexto && coincideCategoria && coincideIntereses;
+    const coincideUbicacion = !soloResueltos || Boolean(foro.ubicacion_campus);
+
+    return (
+      coincideTexto &&
+      coincideCategoria &&
+      coincideIntereses &&
+      coincideUbicacion
+    );
   });
 
-  const renderPost = ({ item }: any) => (
-    <View style={[styles.postCard, { backgroundColor: palette.surface, borderColor: palette.border }]}>
-      <View style={styles.headerPost}>
-        <TouchableOpacity
-          style={styles.userInfo}
-          disabled={!item.user_id}
-          onPress={() => item.user_id && router.push(`/usuario/${item.user_id}`)}
-        >
-<Image
-  source={{
-    uri: item.avatar ?? `https://api.dicebear.com/6.x/initials/svg?seed=${encodeURIComponent(item.autor || "Estudiante")}`,
-  }}
-  style={styles.avatar}
-/>
-          <View>
-            <Text style={[styles.tituloPost, { color: palette.text }]}>
-              {item.titulo}
-            </Text>
+  const renderPost = ({ item }: any) => {
+    const esAnonimo = Boolean(item.es_anonimo);
+    const opcionesEncuesta: OpcionEncuesta[] = Array.isArray(
+      item.encuesta_opciones,
+    )
+      ? item.encuesta_opciones
+      : [];
+    const totalVotosEncuesta = opcionesEncuesta.reduce(
+      (acc, o) => acc + (o.votos ?? 0),
+      0,
+    );
+    const opcionVotada = votosEncuestaUsuario[String(item.id)];
+    const reaccionActiva = reaccionesUsuario[String(item.id)];
 
-            <View style={styles.metaRow}>
-              <Text style={[styles.autor, { color: palette.textMuted }]}>
-                {item.autor}
+    return (
+      <View
+        style={[
+          styles.postCard,
+          { backgroundColor: palette.surface, borderColor: palette.border },
+        ]}
+      >
+        <View style={styles.headerPost}>
+          <TouchableOpacity
+            style={styles.userInfo}
+            disabled={!item.user_id || esAnonimo}
+            onPress={() =>
+              item.user_id &&
+              !esAnonimo &&
+              router.push(`/usuario/${item.user_id}`)
+            }
+          >
+            {esAnonimo ? (
+              <View
+                style={[
+                  styles.avatarAnonimo,
+                  { backgroundColor: palette.primary },
+                ]}
+              >
+                <Ionicons name="eye-off-outline" size={22} color="#fff" />
+              </View>
+            ) : (
+              <Image
+                source={{
+                  uri:
+                    item.avatar ??
+                    `https://api.dicebear.com/6.x/initials/svg?seed=${encodeURIComponent(
+                      item.autor || "Estudiante",
+                    )}`,
+                }}
+                style={styles.avatar}
+              />
+            )}
+
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.tituloPost, { color: palette.text }]}>
+                {item.titulo}
               </Text>
 
-              <Text style={[styles.dot, { color: palette.textMuted }]}>•</Text>
+              <View style={styles.metaRow}>
+                <Text style={[styles.autor, { color: palette.textMuted }]}>
+                  {formatearAutor(item.autor, esAnonimo)}
+                </Text>
 
-              <View style={[styles.badge, { backgroundColor: palette.surfaceMuted }]}>
-                <Text style={[styles.badgeText, { color: palette.primary }]}>
-                  {item.categoria}
+                <Text style={[styles.dot, { color: palette.textMuted }]}>
+                  •
+                </Text>
+
+                <View
+                  style={[
+                    styles.badge,
+                    { backgroundColor: palette.surfaceMuted },
+                  ]}
+                >
+                  <Text style={[styles.badgeText, { color: palette.primary }]}>
+                    {item.categoria}
+                  </Text>
+                </View>
+
+                <Text style={[styles.dot, { color: palette.textMuted }]}>
+                  •
+                </Text>
+
+                <Text style={[styles.tiempo, { color: palette.textMuted }]}>
+                  {tiempoRelativo(item.creado)}
                 </Text>
               </View>
-
-              <Text style={[styles.dot, { color: palette.textMuted }]}>•</Text>
-
-              <Text style={[styles.tiempo, { color: palette.textMuted }]}>
-              {tiempoRelativo(item.creado)}
-              </Text>
             </View>
-          </View>
-        </TouchableOpacity>
+          </TouchableOpacity>
 
-        {item.user_id && item.user_id === user?.id && (
-          <View style={styles.actions}>
-            <TouchableOpacity onPress={() => editarForo(item)}>
+          {item.user_id && item.user_id === user?.id && (
+            <View style={styles.actions}>
+              <TouchableOpacity onPress={() => editarForo(item)}>
                 <Ionicons
-                name="create-outline"
-                size={20}
-                color={palette.textMuted}
-              />
-            </TouchableOpacity>
+                  name="create-outline"
+                  size={20}
+                  color={palette.textMuted}
+                />
+              </TouchableOpacity>
 
-            <TouchableOpacity onPress={() => eliminarForo(item.id)}>
-              <Ionicons
-                name="trash-outline"
-                size={20}
-                color={palette.danger}
-              />
-            </TouchableOpacity>
-          </View>
-        )}
-      </View>
+              <TouchableOpacity onPress={() => eliminarForo(item.id)}>
+                <Ionicons
+                  name="trash-outline"
+                  size={20}
+                  color={palette.danger}
+                />
+              </TouchableOpacity>
+            </View>
+          )}
+        </View>
 
-      <Text style={[styles.descripcion, { color: palette.text }]}>
-        {item.descripcion}
-      </Text>
+        <Text style={[styles.descripcion, { color: palette.text }]}>
+          {item.descripcion}
+        </Text>
 
-      <View style={styles.footer}>
-<TouchableOpacity
-  style={styles.footerItem}
-  onPress={() => verRespuestas(item)}
->
-
-  <Ionicons
-    name="chatbubble-outline"
-    size={22}
-    color={palette.textMuted}
-  />
-
-  <Text style={[styles.footerText, { color: palette.textMuted }]}>
-    {item.respuestas} respuestas
-  </Text>
-
-</TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.footerItem}
-          onPress={() => darLike(item)}
-          disabled={likedForumIds.has(String(item.id)) || likingForumIds.has(String(item.id))}
-        >
-          <Ionicons
-            name={likedForumIds.has(String(item.id)) ? "thumbs-up" : "thumbs-up-outline"}
-            size={22}
-            color={palette.textMuted}
-          />
-          <Text style={[styles.footerText, { color: palette.textMuted }]}>
-            {item.likes}
-          </Text>
-        </TouchableOpacity>
-
-        {item.user_id && item.user_id !== user?.id && (
+        {/* Píldora de Ubicación en el Campus conectada al Mapa */}
+        {item.ubicacion_campus && (
           <TouchableOpacity
-            style={styles.footerItem}
-            onPress={() => handleMensajeAutor(item.user_id)}
-            disabled={mensajeBusy === item.user_id}
+            style={styles.ubicacionChip}
+            onPress={() => router.push("/cercanos")}
           >
-            {mensajeBusy === item.user_id ? (
-              <ActivityIndicator size="small" color={palette.textMuted} />
-            ) : (
-              <>
-                <Ionicons name="paper-plane-outline" size={22} color={palette.textMuted} />
-                <Text style={[styles.footerText, { color: palette.textMuted }]}>{mensajeAutorLabel(item.user_id)}</Text>
-              </>
-            )}
+            <Ionicons
+              name="location"
+              size={15}
+              color={UniLifeTheme.brand.primary}
+            />
+            <Text style={styles.ubicacionChipTexto}>
+              {item.ubicacion_campus} • Ver en mapa
+            </Text>
+            <Ionicons
+              name="arrow-forward"
+              size={14}
+              color={UniLifeTheme.brand.primary}
+            />
           </TouchableOpacity>
         )}
+
+        {/* Encuesta interactiva dentro del foro */}
+        {opcionesEncuesta.length > 0 && (
+          <View style={[styles.encuestaBox, { borderColor: palette.border }]}>
+            <View style={styles.encuestaHeader}>
+              <Ionicons name="stats-chart" size={14} color={palette.primary} />
+              <Text
+                style={[styles.encuestaTitulo, { color: palette.textMuted }]}
+              >
+                Encuesta rápida • {totalVotosEncuesta}{" "}
+                {totalVotosEncuesta === 1 ? "voto" : "votos"}
+              </Text>
+            </View>
+
+            {opcionesEncuesta.map((opcion) => {
+              const porcentaje =
+                totalVotosEncuesta > 0
+                  ? Math.round(((opcion.votos ?? 0) / totalVotosEncuesta) * 100)
+                  : 0;
+              const seleccionada = opcionVotada === opcion.id;
+
+              return (
+                <TouchableOpacity
+                  key={opcion.id}
+                  style={[
+                    styles.opcionEncuestaBtn,
+                    {
+                      borderColor: seleccionada
+                        ? UniLifeTheme.brand.primary
+                        : palette.border,
+                    },
+                  ]}
+                  onPress={() => votarEnEncuesta(item, opcion.id)}
+                >
+                  <View
+                    style={[
+                      styles.barraProgresoEncuesta,
+                      {
+                        width: `${porcentaje}%`,
+                        backgroundColor: seleccionada
+                          ? "rgba(50, 79, 64, 0.22)"
+                          : "rgba(50, 79, 64, 0.10)",
+                      },
+                    ]}
+                  />
+                  <Text
+                    style={[
+                      styles.opcionEncuestaTexto,
+                      { color: palette.text },
+                    ]}
+                  >
+                    {opcion.texto} {seleccionada ? "✓" : ""}
+                  </Text>
+                  <Text
+                    style={[
+                      styles.opcionEncuestaPct,
+                      { color: palette.primary },
+                    ]}
+                  >
+                    {porcentaje}%
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        )}
+
+        {/* Reacciones rápidas universitarias */}
+        <View style={styles.reaccionesRow}>
+          {REACCIONES_UNI.map((reac) => {
+            const activa = reaccionActiva === reac.id;
+            return (
+              <TouchableOpacity
+                key={reac.id}
+                style={[
+                  styles.reaccionChip,
+                  {
+                    backgroundColor: activa
+                      ? UniLifeTheme.swatches.hex_e8f0e9
+                      : palette.surfaceMuted,
+                    borderColor: activa
+                      ? UniLifeTheme.brand.primary
+                      : "transparent",
+                  },
+                ]}
+                onPress={() =>
+                  setReaccionesUsuario((prev) => ({
+                    ...prev,
+                    [String(item.id)]: activa ? "" : reac.id,
+                  }))
+                }
+              >
+                <Text
+                  style={[styles.reaccionChipText, { color: palette.text }]}
+                >
+                  {reac.emoji} {reac.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
+        <View style={styles.footer}>
+          <TouchableOpacity
+            style={styles.footerItem}
+            onPress={() => verRespuestas(item)}
+          >
+            <Ionicons
+              name="chatbubble-outline"
+              size={20}
+              color={palette.textMuted}
+            />
+            <Text style={[styles.footerText, { color: palette.textMuted }]}>
+              {item.respuestas} respuestas
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.footerItem}
+            onPress={() => darLike(item)}
+            disabled={
+              likedForumIds.has(String(item.id)) ||
+              likingForumIds.has(String(item.id))
+            }
+          >
+            <Ionicons
+              name={
+                likedForumIds.has(String(item.id))
+                  ? "thumbs-up"
+                  : "thumbs-up-outline"
+              }
+              size={20}
+              color={
+                likedForumIds.has(String(item.id))
+                  ? UniLifeTheme.brand.primary
+                  : palette.textMuted
+              }
+            />
+            <Text style={[styles.footerText, { color: palette.textMuted }]}>
+              {item.likes}
+            </Text>
+          </TouchableOpacity>
+
+          {item.user_id && item.user_id !== user?.id && !esAnonimo && (
+            <TouchableOpacity
+              style={styles.footerItem}
+              onPress={() => handleMensajeAutor(item.user_id)}
+              disabled={mensajeBusy === item.user_id}
+            >
+              {mensajeBusy === item.user_id ? (
+                <ActivityIndicator size="small" color={palette.textMuted} />
+              ) : (
+                <>
+                  <Ionicons
+                    name="paper-plane-outline"
+                    size={20}
+                    color={palette.textMuted}
+                  />
+                  <Text
+                    style={[styles.footerText, { color: palette.textMuted }]}
+                  >
+                    {mensajeAutorLabel(item.user_id)}
+                  </Text>
+                </>
+              )}
+            </TouchableOpacity>
+          )}
+        </View>
       </View>
-    </View>
-  );
+    );
+  };
 
   return (
-      <View style={[styles.container, mainColumnCardStyle]}>
+    <View style={[styles.container, mainColumnCardStyle]}>
       <View style={styles.topBar}>
         <View style={styles.titleBlock}>
           <Text style={[styles.title, { color: palette.text }]}>Foros</Text>
-          <Text style={[styles.pageSubtitle, { color: palette.textMuted }]}>Ideas, preguntas y conversaciones del campus.</Text>
+          <Text style={[styles.pageSubtitle, { color: palette.textMuted }]}>
+            Ideas, preguntas y conversaciones del campus.
+          </Text>
         </View>
 
-        <TouchableOpacity style={styles.botonCrear} onPress={() => setModalVisible(true)} accessibilityRole="button" accessibilityLabel="Crear foro">
-          <Ionicons
-            name="add"
-            size={20}
-            color={UniLifeTheme.brand.onPrimary}
-          />
-          <Text style={styles.textoCrear}>
-            Crear Foro
-          </Text>
+        <TouchableOpacity
+          style={styles.botonCrear}
+          onPress={() => setModalVisible(true)}
+          accessibilityRole="button"
+          accessibilityLabel="Crear foro"
+        >
+          <Ionicons name="add" size={20} color={UniLifeTheme.brand.onPrimary} />
+          <Text style={styles.textoCrear}>Crear Foro</Text>
         </TouchableOpacity>
       </View>
 
-      <View style={[styles.searchContainer, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+      {/* Radar de Tendencias del Campus */}
+      {tendencias.length > 0 && (
+        <View
+          style={[
+            styles.tendenciasBar,
+            { backgroundColor: palette.surface, borderColor: palette.border },
+          ]}
+        >
+          <View style={styles.tendenciasHeader}>
+            <Ionicons name="flame" size={16} color="#ea580c" />
+            <Text style={[styles.tendenciasTitle, { color: palette.text }]}>
+              Tendencias hoy en el campus:
+            </Text>
+          </View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+            <View style={{ flexDirection: "row", gap: 8 }}>
+              {tendencias.map((t) => (
+                <TouchableOpacity
+                  key={t.id}
+                  style={styles.tendenciaPill}
+                  onPress={() => verRespuestas(t)}
+                >
+                  <Text style={styles.tendenciaPillText} numberOfLines={1}>
+                    #{t.categoria} • {t.titulo}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </ScrollView>
+        </View>
+      )}
+
+      <View
+        style={[
+          styles.searchContainer,
+          { backgroundColor: palette.surface, borderColor: palette.border },
+        ]}
+      >
         <Ionicons
           name="search-outline"
           size={20}
@@ -595,37 +1032,81 @@ const crearForo = async () => {
         />
 
         <TextInput
-          placeholder="Buscar en Foros..."
+          placeholder="Buscar por tema, palabra o edificio..."
           placeholderTextColor={palette.textMuted}
           value={busqueda}
           onChangeText={setBusqueda}
           style={[styles.input, { color: palette.text }]}
         />
+
+        <TouchableOpacity
+          style={[
+            styles.filtroMapaBtn,
+            soloResueltos && { backgroundColor: UniLifeTheme.brand.primary },
+          ]}
+          onPress={() => setSoloResueltos(!soloResueltos)}
+        >
+          <Ionicons
+            name="location-outline"
+            size={16}
+            color={soloResueltos ? "#fff" : palette.textMuted}
+          />
+          <Text
+            style={{
+              fontSize: 12,
+              fontWeight: "600",
+              color: soloResueltos ? "#fff" : palette.textMuted,
+            }}
+          >
+            En campus
+          </Text>
+        </TouchableOpacity>
       </View>
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.categorias} contentContainerStyle={styles.categoryContent}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={styles.categorias}
+        contentContainerStyle={styles.categoryContent}
+      >
         {categorias.map((cat) => {
           const active = categoria === cat;
           return (
-          <TouchableOpacity
-            key={cat}
-            onPress={() => setCategoria(cat)}
-            accessibilityRole="button"
-            accessibilityState={{ selected: active }}
-            style={[styles.categoriaBtn, { backgroundColor: active ? palette.primary : palette.chip, borderColor: active ? palette.primary : palette.chipBorder }]}
-          >
-            <Text
-              style={[styles.categoriaTexto, { color: active ? palette.onPrimary : palette.text }]}
+            <TouchableOpacity
+              key={cat}
+              onPress={() => setCategoria(cat)}
+              accessibilityRole="button"
+              accessibilityState={{ selected: active }}
+              style={[
+                styles.categoriaBtn,
+                {
+                  backgroundColor: active ? palette.primary : palette.chip,
+                  borderColor: active ? palette.primary : palette.chipBorder,
+                },
+              ]}
             >
-              {cat}
-            </Text>
-          </TouchableOpacity>
+              <Text
+                style={[
+                  styles.categoriaTexto,
+                  { color: active ? palette.onPrimary : palette.text },
+                ]}
+              >
+                {cat}
+              </Text>
+            </TouchableOpacity>
           );
         })}
       </ScrollView>
 
-      <Text style={[styles.filtroInteresesLabel, { color: palette.textMuted }]}>Filtrar por intereses del autor</Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.interesesFiltroRow} contentContainerStyle={styles.categoryContent}>
+      <Text style={[styles.filtroInteresesLabel, { color: palette.textMuted }]}>
+        Filtrar por intereses del autor
+      </Text>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={styles.interesesFiltroRow}
+        contentContainerStyle={styles.categoryContent}
+      >
         {INTERESES.map((interes) => {
           const activo = interesesFiltro.includes(interes);
           return (
@@ -634,9 +1115,20 @@ const crearForo = async () => {
               onPress={() => toggleInteresFiltro(interes)}
               accessibilityRole="button"
               accessibilityState={{ selected: activo }}
-              style={[styles.categoriaBtn, { backgroundColor: activo ? palette.primary : palette.chip, borderColor: activo ? palette.primary : palette.chipBorder }]}
+              style={[
+                styles.categoriaBtn,
+                {
+                  backgroundColor: activo ? palette.primary : palette.chip,
+                  borderColor: activo ? palette.primary : palette.chipBorder,
+                },
+              ]}
             >
-              <Text style={[styles.categoriaTexto, { color: activo ? palette.onPrimary : palette.text }]}>
+              <Text
+                style={[
+                  styles.categoriaTexto,
+                  { color: activo ? palette.onPrimary : palette.text },
+                ]}
+              >
                 {interes}
               </Text>
             </TouchableOpacity>
@@ -644,226 +1136,353 @@ const crearForo = async () => {
         })}
       </ScrollView>
 
-{fetching ? (
-  <View style={styles.loadingContainer}>
-    <ActivityIndicator size="large" color={UniLifeTheme.swatches.hex_324f40} />
-  </View>
-) : (
-  <>
-    <FlatList
-      data={filtrados}
-      keyExtractor={(item) => item.id}
-      renderItem={renderPost}
-        contentContainerStyle={styles.postsContent}
-      showsVerticalScrollIndicator={false}
-      ListFooterComponent={<PageFooter />}
-        ListEmptyComponent={<View style={[styles.noPosts, { backgroundColor: palette.surface, borderColor: palette.border }]}><Ionicons name="chatbubbles-outline" size={42} color={UniLifeTheme.brand.secondary} /><Text style={[styles.noPostsTitle, { color: palette.text }]}>Aún no hay conversaciones</Text><Text style={[styles.noPostsText, { color: palette.textMuted }]}>Prueba otro filtro o crea el primer foro de esta categoría.</Text></View>}
-    />
-
-   <Modal
-      visible={modalVisible}
-      animationType="fade"
-      transparent
-      onRequestClose={() => setModalVisible(false)}
-    >
-  <Pressable
-    style={styles.modalOverlay}
-    onPress={() => setModalVisible(false)}
-  >
-    <Pressable
-      style={styles.modalContainer}
-      onPress={(e) => e.stopPropagation()}
-    >
-      <Text style={styles.modalTitle}>
-        {modoEdicion ? "Editar Foro" : "Crear Foro"}
-      </Text>
-
-      <TextInput
-        placeholder="Título"
-        value={titulo}
-        onChangeText={setTitulo}
-        style={styles.modalInput}
-      />
-
-      <TextInput
-        placeholder="Descripción"
-        value={descripcion}
-        onChangeText={setDescripcion}
-        multiline
-        style={styles.modalDescription}
-      />
-
-      <Text style={styles.categoriaTitulo}>
-        Categoría
-      </Text>
-
-      <View style={styles.categoriaSelector}>
-        {categorias
-          .filter((cat) => cat !== "Todos")
-          .map((cat) => (
-            <TouchableOpacity
-              key={cat}
-              onPress={() => setCategoriaNueva(cat)}
-              style={[
-                styles.categoriaModal,
-                categoriaNueva === cat &&
-                  styles.categoriaModalActiva,
-              ]}
-            >
-              <Text
+      {fetching ? (
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator
+            size="large"
+            color={UniLifeTheme.swatches.hex_324f40}
+          />
+        </View>
+      ) : (
+        <>
+          <FlatList
+            data={filtrados}
+            keyExtractor={(item) => String(item.id)}
+            renderItem={renderPost}
+            contentContainerStyle={styles.postsContent}
+            showsVerticalScrollIndicator={false}
+            ListFooterComponent={<PageFooter />}
+            ListEmptyComponent={
+              <View
                 style={[
-                  styles.categoriaModalTexto,
-                  categoriaNueva === cat &&
-                    styles.categoriaModalTextoActivo,
+                  styles.noPosts,
+                  {
+                    backgroundColor: palette.surface,
+                    borderColor: palette.border,
+                  },
                 ]}
               >
-                {cat}
-              </Text>
-            </TouchableOpacity>
-          ))}
-      </View>
-
-      <View style={styles.modalButtons}>
-        <TouchableOpacity
-          style={styles.cancelarBtn}
-          onPress={() => setModalVisible(false)}
-        >
-          <Text style={styles.cancelarTexto}>
-            Cancelar
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.guardarBtn}
-          onPress={modoEdicion ? actualizarForo : crearForo}        
-          >
-          <Ionicons
-            name="checkmark"
-            size={18}
-            color={UniLifeTheme.brand.onPrimary}
-          />
-<Text style={styles.guardarTexto}>
-  {modoEdicion ? "Actualizar" : "Guardar"}
-</Text>
-        </TouchableOpacity>
-      </View>
-    </Pressable>
-  </Pressable>
-</Modal>
-
-<Modal
-  visible={modalRespuestas}
-  animationType="slide"
-  transparent
-  onRequestClose={() => setModalRespuestas(false)}
->
-  <View style={styles.modalOverlay}>
-
-    <View style={styles.modalContainer}>
-
-      <Text style={styles.modalTitle}>
-        Respuestas
-      </Text>
-
-
-      <FlatList
-        data={respuestas}
-        keyExtractor={(item)=>item.id.toString()}
-        style={{maxHeight:250}}
-        renderItem={({item})=>(
-          <View
-            style={{
-              backgroundColor:UniLifeTheme.swatches.hex_f1f5f9,
-              padding:10,
-              borderRadius:10,
-              marginBottom:10
-            }}
-          >
-
-            <Text
-              style={{
-                fontWeight:"700",
-                color:UniLifeTheme.swatches.hex_334155
-              }}
-            >
-              {item.autor}
-            </Text>
-
-
-            <Text>
-              {item.mensaje}
-            </Text>
-
-
-            <Text
-              style={{
-                fontSize:12,
-                color:UniLifeTheme.swatches.hex_64748b
-              }}
-            >
-              {new Date(item.creado)
-              .toLocaleDateString()}
-            </Text>
-
-
-          </View>
-        )}
-      />
-
-
-      <TextInput
-        placeholder="Escribe una respuesta..."
-        value={nuevaRespuesta}
-        onChangeText={setNuevaRespuesta}
-        multiline
-        style={styles.modalDescription}
-      />
-
-
-      <View style={styles.modalButtons}>
-
-
-        <TouchableOpacity
-          style={styles.cancelarBtn}
-          onPress={()=>setModalRespuestas(false)}
-        >
-
-          <Text style={styles.cancelarTexto}>
-            Cerrar
-          </Text>
-
-        </TouchableOpacity>
-
-
-
-        <TouchableOpacity
-          style={styles.guardarBtn}
-          onPress={agregarRespuesta}
-        >
-
-          <Ionicons
-            name="send"
-            size={18}
-            color={UniLifeTheme.brand.onPrimary}
+                <Ionicons
+                  name="chatbubbles-outline"
+                  size={42}
+                  color={UniLifeTheme.brand.secondary}
+                />
+                <Text style={[styles.noPostsTitle, { color: palette.text }]}>
+                  Aún no hay conversaciones
+                </Text>
+                <Text
+                  style={[styles.noPostsText, { color: palette.textMuted }]}
+                >
+                  Prueba otro filtro o crea el primer foro de esta categoría.
+                </Text>
+              </View>
+            }
           />
 
-          <Text style={styles.guardarTexto}>
-            Responder
-          </Text>
+          {/* MODAL CREAR / EDITAR FORO INNOVADOR */}
+          <Modal
+            visible={modalVisible}
+            animationType="fade"
+            transparent
+            onRequestClose={cerrarModal}
+          >
+            <Pressable style={styles.modalOverlay} onPress={cerrarModal}>
+              <Pressable
+                style={styles.modalContainer}
+                onPress={(e) => e.stopPropagation()}
+              >
+                <ScrollView showsVerticalScrollIndicator={false}>
+                  <Text style={styles.modalTitle}>
+                    {modoEdicion ? "Editar Foro" : "Crear Foro"}
+                  </Text>
 
-        </TouchableOpacity>
+                  <TextInput
+                    placeholder="Título del tema o pregunta"
+                    value={titulo}
+                    onChangeText={setTitulo}
+                    style={styles.modalInput}
+                  />
 
+                  <TextInput
+                    placeholder="Comparte detalles, dudas o punto de encuentro..."
+                    value={descripcion}
+                    onChangeText={setDescripcion}
+                    multiline
+                    style={styles.modalDescription}
+                  />
 
-      </View>
+                  <Text style={styles.categoriaTitulo}>Categoría</Text>
+                  <View style={styles.categoriaSelector}>
+                    {categorias
+                      .filter((cat) => cat !== "Todos")
+                      .map((cat) => (
+                        <TouchableOpacity
+                          key={cat}
+                          onPress={() => setCategoriaNueva(cat)}
+                          style={[
+                            styles.categoriaModal,
+                            categoriaNueva === cat &&
+                              styles.categoriaModalActiva,
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.categoriaModalTexto,
+                              categoriaNueva === cat &&
+                                styles.categoriaModalTextoActivo,
+                            ]}
+                          >
+                            {cat}
+                          </Text>
+                        </TouchableOpacity>
+                      ))}
+                  </View>
 
+                  {/* Selector de Ubicación en el Campus */}
+                  <Text style={styles.categoriaTitulo}>
+                    📍 Etiquetar lugar en el campus
+                  </Text>
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    style={{ marginBottom: 14 }}
+                  >
+                    {LUGARES_CAMPUS.map((lugar) => (
+                      <TouchableOpacity
+                        key={lugar}
+                        onPress={() => setUbicacionNueva(lugar)}
+                        style={[
+                          styles.categoriaModal,
+                          ubicacionNueva === lugar &&
+                            styles.categoriaModalActiva,
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.categoriaModalTexto,
+                            ubicacionNueva === lugar &&
+                              styles.categoriaModalTextoActivo,
+                          ]}
+                        >
+                          {lugar}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </ScrollView>
 
-    </View>
+                  {/* Interruptor de Publicación Anónima */}
+                  <View style={styles.switchRow}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.switchLabel}>
+                        Publicar de forma anónima
+                      </Text>
+                      <Text style={styles.switchSub}>
+                        Oculta tu correo y muestra "Estudiante Anónimo"
+                      </Text>
+                    </View>
+                    <Switch
+                      value={esAnonimoNuevo}
+                      onValueChange={setEsAnonimoNuevo}
+                      trackColor={{
+                        false: "#cbd5e1",
+                        true: UniLifeTheme.brand.primary,
+                      }}
+                    />
+                  </View>
 
-  </View>
+                  {/* Constructor de Encuesta Rápida */}
+                  <View style={styles.switchRow}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.switchLabel}>
+                        Incluir encuesta de votación
+                      </Text>
+                      <Text style={styles.switchSub}>
+                        Ideal para elegir horarios, lugares o temas
+                      </Text>
+                    </View>
+                    <Switch
+                      value={usarEncuesta}
+                      onValueChange={setUsarEncuesta}
+                      trackColor={{
+                        false: "#cbd5e1",
+                        true: UniLifeTheme.brand.primary,
+                      }}
+                    />
+                  </View>
 
-</Modal>
-  </>
-)}
+                  {usarEncuesta && (
+                    <View style={styles.encuestaBuilder}>
+                      {opcionesEncuestaInput.map((opt, idx) => (
+                        <TextInput
+                          key={idx}
+                          placeholder={`Opción ${idx + 1}`}
+                          value={opt}
+                          onChangeText={(val) => {
+                            const copia = [...opcionesEncuestaInput];
+                            copia[idx] = val;
+                            setOpcionesEncuestaInput(copia);
+                          }}
+                          style={[styles.modalInput, { marginBottom: 8 }]}
+                        />
+                      ))}
+                      {opcionesEncuestaInput.length < 4 && (
+                        <TouchableOpacity
+                          onPress={() =>
+                            setOpcionesEncuestaInput([
+                              ...opcionesEncuestaInput,
+                              "",
+                            ])
+                          }
+                          style={styles.agregarOpcionBtn}
+                        >
+                          <Ionicons
+                            name="add-circle-outline"
+                            size={18}
+                            color={UniLifeTheme.brand.primary}
+                          />
+                          <Text
+                            style={{
+                              color: UniLifeTheme.brand.primary,
+                              fontWeight: "600",
+                            }}
+                          >
+                            Agregar otra opción
+                          </Text>
+                        </TouchableOpacity>
+                      )}
+                    </View>
+                  )}
+
+                  <View style={styles.modalButtons}>
+                    <TouchableOpacity
+                      style={styles.cancelarBtn}
+                      onPress={cerrarModal}
+                    >
+                      <Text style={styles.cancelarTexto}>Cancelar</Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      style={styles.guardarBtn}
+                      onPress={modoEdicion ? actualizarForo : crearForo}
+                    >
+                      <Ionicons
+                        name="checkmark"
+                        size={18}
+                        color={UniLifeTheme.brand.onPrimary}
+                      />
+                      <Text style={styles.guardarTexto}>
+                        {modoEdicion ? "Actualizar" : "Publicar"}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                </ScrollView>
+              </Pressable>
+            </Pressable>
+          </Modal>
+
+          {/* MODAL RESPUESTAS CON SOLUCIÓN VERIFICADA */}
+          <Modal
+            visible={modalRespuestas}
+            animationType="slide"
+            transparent
+            onRequestClose={() => setModalRespuestas(false)}
+          >
+            <View style={styles.modalOverlay}>
+              <View style={styles.modalContainer}>
+                <Text style={styles.modalTitle}>Respuestas</Text>
+
+                <FlatList
+                  data={respuestas}
+                  keyExtractor={(item) => item.id.toString()}
+                  style={{ maxHeight: 280, marginBottom: 12 }}
+                  renderItem={({ item }) => (
+                    <View
+                      style={[
+                        styles.respuestaCard,
+                        item.es_solucion && styles.respuestaSolucionCard,
+                      ]}
+                    >
+                      <View style={styles.respuestaHeaderRow}>
+                        <Text style={styles.respuestaAutor}>
+                          {formatearAutor(item.autor, false)}
+                        </Text>
+
+                        {item.es_solucion && (
+                          <View style={styles.solucionBadge}>
+                            <Ionicons
+                              name="checkmark-circle"
+                              size={14}
+                              color="#15803d"
+                            />
+                            <Text style={styles.solucionBadgeText}>
+                              Solución verificada
+                            </Text>
+                          </View>
+                        )}
+                      </View>
+
+                      <Text style={{ marginVertical: 4 }}>{item.mensaje}</Text>
+
+                      <View style={styles.respuestaFooterRow}>
+                        <Text
+                          style={{
+                            fontSize: 12,
+                            color: UniLifeTheme.swatches.hex_64748b,
+                          }}
+                        >
+                          {new Date(item.creado).toLocaleDateString()}
+                        </Text>
+
+                        {/* Solo el autor del foro puede marcar la mejor respuesta */}
+                        {foroSeleccionado?.user_id === user?.id && (
+                          <TouchableOpacity
+                            onPress={() => marcarSolucion(item)}
+                          >
+                            <Text style={styles.marcarSolucionText}>
+                              {item.es_solucion
+                                ? "Quitar solución"
+                                : "✓ Marcar solución"}
+                            </Text>
+                          </TouchableOpacity>
+                        )}
+                      </View>
+                    </View>
+                  )}
+                />
+
+                <TextInput
+                  placeholder="Escribe una respuesta o ayuda..."
+                  value={nuevaRespuesta}
+                  onChangeText={setNuevaRespuesta}
+                  multiline
+                  style={styles.modalDescription}
+                />
+
+                <View style={styles.modalButtons}>
+                  <TouchableOpacity
+                    style={styles.cancelarBtn}
+                    onPress={() => setModalRespuestas(false)}
+                  >
+                    <Text style={styles.cancelarTexto}>Cerrar</Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={styles.guardarBtn}
+                    onPress={agregarRespuesta}
+                  >
+                    <Ionicons
+                      name="send"
+                      size={18}
+                      color={UniLifeTheme.brand.onPrimary}
+                    />
+                    <Text style={styles.guardarTexto}>Responder</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            </View>
+          </Modal>
+        </>
+      )}
     </View>
   );
 }
@@ -887,7 +1506,12 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   titleBlock: { flex: 1, minWidth: 0 },
-  pageSubtitle: { color: UniLifeTheme.light.textMuted, fontSize: 13, lineHeight: 19, marginTop: 5 },
+  pageSubtitle: {
+    color: UniLifeTheme.light.textMuted,
+    fontSize: 13,
+    lineHeight: 19,
+    marginTop: 5,
+  },
 
   title: {
     fontSize: UniLifeTheme.type.title,
@@ -912,6 +1536,35 @@ const styles = StyleSheet.create({
     marginLeft: 5,
   },
 
+  tendenciasBar: {
+    borderWidth: 1,
+    borderRadius: 14,
+    padding: 12,
+    marginBottom: 14,
+    gap: 8,
+  },
+  tendenciasHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  tendenciasTitle: {
+    fontSize: 13,
+    fontWeight: "700",
+  },
+  tendenciaPill: {
+    backgroundColor: UniLifeTheme.swatches.hex_e8f0e9,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 20,
+    maxWidth: 230,
+  },
+  tendenciaPillText: {
+    color: UniLifeTheme.brand.primaryDark,
+    fontSize: 12,
+    fontWeight: "600",
+  },
+
   searchContainer: {
     backgroundColor: UniLifeTheme.light.surface,
     borderRadius: UniLifeTheme.radius.pill,
@@ -927,6 +1580,16 @@ const styles = StyleSheet.create({
     flex: 1,
     height: 48,
     marginLeft: 10,
+  },
+
+  filtroMapaBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 16,
+    backgroundColor: UniLifeTheme.swatches.hex_f1f5f9,
   },
 
   categorias: {
@@ -961,132 +1624,157 @@ const styles = StyleSheet.create({
   },
 
   modalOverlay: {
-  flex: 1,
-  backgroundColor: UniLifeTheme.swatches.rgba_rgba_0_0_0_0_45,
-  justifyContent: "center",
-  alignItems: "center",
-},
+    flex: 1,
+    backgroundColor: UniLifeTheme.swatches.rgba_rgba_0_0_0_0_45,
+    justifyContent: "center",
+    alignItems: "center",
+  },
 
-modalContainer: {
-  width: "82%",
-  backgroundColor: UniLifeTheme.swatches.hex_fff,
-  borderRadius: 18,
-  padding: 20,
-},
+  modalContainer: {
+    width: "90%",
+    maxWidth: 520,
+    maxHeight: "88%",
+    backgroundColor: UniLifeTheme.swatches.hex_fff,
+    borderRadius: 18,
+    padding: 20,
+  },
 
-modalTitle: {
-  fontSize: 22,
-  fontWeight: "700",
-  textAlign: "center",
-  marginBottom: 20,
-  color: UniLifeTheme.swatches.hex_334155,
-},
+  modalTitle: {
+    fontSize: 22,
+    fontWeight: "700",
+    textAlign: "center",
+    marginBottom: 16,
+    color: UniLifeTheme.swatches.hex_334155,
+  },
 
-modalInput: {
-  borderWidth: 1,
-  borderColor: UniLifeTheme.swatches.hex_e2e8f0,
-  borderRadius: 10,
-  padding: 12,
-  marginBottom: 12,
-},
+  modalInput: {
+    borderWidth: 1,
+    borderColor: UniLifeTheme.swatches.hex_e2e8f0,
+    borderRadius: 10,
+    padding: 12,
+    marginBottom: 12,
+  },
 
-modalDescription: {
-  borderWidth: 1,
-  borderColor: UniLifeTheme.swatches.hex_e2e8f0,
-  borderRadius: 10,
-  padding: 12,
-  height: 90,
-  textAlignVertical: "top",
-},
+  modalDescription: {
+    borderWidth: 1,
+    borderColor: UniLifeTheme.swatches.hex_e2e8f0,
+    borderRadius: 10,
+    padding: 12,
+    height: 85,
+    textAlignVertical: "top",
+  },
 
-categoriaTitulo: {
-  marginTop: 15,
-  marginBottom: 10,
-  fontWeight: "600",
-  color: UniLifeTheme.swatches.hex_475569,
-},
+  categoriaTitulo: {
+    marginTop: 12,
+    marginBottom: 8,
+    fontWeight: "600",
+    color: UniLifeTheme.swatches.hex_475569,
+  },
 
-categoriaSelector: {
-  flexDirection: "row",
-  flexWrap: "wrap",
-  marginBottom: 20,
-},
+  categoriaSelector: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    marginBottom: 10,
+  },
 
-categoriaModal: {
-  borderWidth: 1,
-  borderColor: UniLifeTheme.swatches.hex_d1d5db,
-  borderRadius: 20,
-  paddingHorizontal: 14,
-  paddingVertical: 8,
-  marginRight: 8,
-  marginBottom: 8,
-  backgroundColor: UniLifeTheme.swatches.hex_f8fafc,
-},
+  categoriaModal: {
+    borderWidth: 1,
+    borderColor: UniLifeTheme.swatches.hex_d1d5db,
+    borderRadius: 20,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    marginRight: 8,
+    marginBottom: 8,
+    backgroundColor: UniLifeTheme.swatches.hex_f8fafc,
+  },
 
-categoriaModalActiva: {
-  backgroundColor: UniLifeTheme.brand.primary,
-  borderColor: UniLifeTheme.brand.primary,
-},
-
-categoriaModalTexto: {
-  color: UniLifeTheme.swatches.hex_64748b,
-  fontWeight: "600",
-},
-
-categoriaModalTextoActivo: {
-  color: UniLifeTheme.swatches.hex_fff,
-},
-
-modalButtons: {
-  flexDirection: "row",
-  justifyContent: "space-between",
-  marginTop: 5,
-},
-
-cancelarBtn: {
-  flex: 1,
-  marginRight: 8,
-  borderWidth: 1,
-  borderColor: UniLifeTheme.swatches.hex_cbd5e1,
-  borderRadius: 10,
-  paddingVertical: 12,
-  alignItems: "center",
-},
-
-cancelarTexto: {
-  fontWeight: "600",
-  color: UniLifeTheme.swatches.hex_475569,
-},
-
-guardarBtn: {
-  flex: 1,
-  marginLeft: 8,
-  backgroundColor: UniLifeTheme.brand.primary,
-  borderRadius: UniLifeTheme.radius.pill,
-  minHeight: 44,
-  paddingVertical: 12,
-  justifyContent: "center",
-  alignItems: "center",
-  flexDirection: "row",
-},
-
-guardarTexto: {
-  color: UniLifeTheme.brand.onPrimary,
-  fontWeight: "700",
-  marginLeft: 5,
-},
-
-  categoriaActiva: {
+  categoriaModalActiva: {
     backgroundColor: UniLifeTheme.brand.primary,
     borderColor: UniLifeTheme.brand.primary,
   },
 
-  categoriaTexto: {
+  categoriaModalTexto: {
+    color: UniLifeTheme.swatches.hex_64748b,
     fontWeight: "600",
   },
 
-  categoriaTextoActiva: {
+  categoriaModalTextoActivo: {
+    color: UniLifeTheme.swatches.hex_fff,
+  },
+
+  switchRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingVertical: 10,
+    borderTopWidth: 1,
+    borderTopColor: UniLifeTheme.swatches.hex_e2e8f0,
+    gap: 10,
+  },
+  switchLabel: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: UniLifeTheme.swatches.hex_334155,
+  },
+  switchSub: {
+    fontSize: 12,
+    color: UniLifeTheme.swatches.hex_64748b,
+  },
+  encuestaBuilder: {
+    marginTop: 8,
+    marginBottom: 10,
+    padding: 12,
+    backgroundColor: UniLifeTheme.swatches.hex_f8fafc,
+    borderRadius: 12,
+  },
+  agregarOpcionBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingVertical: 4,
+  },
+
+  modalButtons: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginTop: 14,
+  },
+
+  cancelarBtn: {
+    flex: 1,
+    marginRight: 8,
+    borderWidth: 1,
+    borderColor: UniLifeTheme.swatches.hex_cbd5e1,
+    borderRadius: 10,
+    paddingVertical: 12,
+    alignItems: "center",
+  },
+
+  cancelarTexto: {
+    fontWeight: "600",
+    color: UniLifeTheme.swatches.hex_475569,
+  },
+
+  guardarBtn: {
+    flex: 1,
+    marginLeft: 8,
+    backgroundColor: UniLifeTheme.brand.primary,
+    borderRadius: UniLifeTheme.radius.pill,
+    minHeight: 44,
+    paddingVertical: 12,
+    justifyContent: "center",
+    alignItems: "center",
+    flexDirection: "row",
+  },
+
+  guardarTexto: {
     color: UniLifeTheme.brand.onPrimary,
+    fontWeight: "700",
+    marginLeft: 5,
+  },
+
+  categoriaTexto: {
+    fontWeight: "600",
   },
 
   postsContent: { paddingBottom: 32, gap: 16 },
@@ -1098,9 +1786,28 @@ guardarTexto: {
     borderColor: UniLifeTheme.light.border,
     ...UniLifeTheme.shadow.card,
   },
-  noPosts: { minHeight: 220, alignItems: "center", justifyContent: "center", backgroundColor: UniLifeTheme.light.surface, borderRadius: UniLifeTheme.radius.large, borderWidth: 1, padding: 28, gap: 10 },
-  noPostsTitle: { textAlign: "center", fontSize: 17, lineHeight: 24, fontWeight: "600" },
-  noPostsText: { textAlign: "center", fontSize: 14, lineHeight: 21, maxWidth: 300 },
+  noPosts: {
+    minHeight: 220,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: UniLifeTheme.light.surface,
+    borderRadius: UniLifeTheme.radius.large,
+    borderWidth: 1,
+    padding: 28,
+    gap: 10,
+  },
+  noPostsTitle: {
+    textAlign: "center",
+    fontSize: 17,
+    lineHeight: 24,
+    fontWeight: "600",
+  },
+  noPostsText: {
+    textAlign: "center",
+    fontSize: 14,
+    lineHeight: 21,
+    maxWidth: 300,
+  },
 
   headerPost: {
     flexDirection: "row",
@@ -1122,6 +1829,14 @@ guardarTexto: {
     borderRadius: 24,
     borderWidth: 2,
     borderColor: UniLifeTheme.brand.secondary,
+    marginRight: 11,
+  },
+  avatarAnonimo: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    justifyContent: "center",
+    alignItems: "center",
     marginRight: 11,
   },
 
@@ -1178,28 +1893,156 @@ guardarTexto: {
   },
 
   descripcion: {
-    marginTop: 16,
+    marginTop: 14,
     fontSize: 15,
     color: UniLifeTheme.light.text,
     lineHeight: 22,
   },
 
+  ubicacionChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "flex-start",
+    gap: 6,
+    marginTop: 12,
+    backgroundColor: UniLifeTheme.swatches.hex_e8f0e9,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 20,
+  },
+  ubicacionChipTexto: {
+    color: UniLifeTheme.brand.primaryDark,
+    fontSize: 12,
+    fontWeight: "700",
+  },
+
+  encuestaBox: {
+    marginTop: 14,
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    gap: 8,
+  },
+  encuestaHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginBottom: 2,
+  },
+  encuestaTitulo: {
+    fontSize: 12,
+    fontWeight: "600",
+  },
+  opcionEncuestaBtn: {
+    height: 38,
+    borderRadius: 10,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    overflow: "hidden",
+  },
+  barraProgresoEncuesta: {
+    position: "absolute",
+    left: 0,
+    top: 0,
+    bottom: 0,
+  },
+  opcionEncuestaTexto: {
+    fontSize: 13,
+    fontWeight: "500",
+    zIndex: 1,
+  },
+  opcionEncuestaPct: {
+    fontSize: 12,
+    fontWeight: "700",
+    zIndex: 1,
+  },
+
+  reaccionesRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+    marginTop: 14,
+  },
+  reaccionChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 16,
+    borderWidth: 1,
+  },
+  reaccionChipText: {
+    fontSize: 12,
+    fontWeight: "600",
+  },
+
   footer: {
     flexDirection: "row",
     marginTop: 12,
-    gap: 12,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: "rgba(148, 163, 184, 0.2)",
+    gap: 16,
     flexWrap: "wrap",
   },
 
   footerItem: {
     flexDirection: "row",
     alignItems: "center",
-    minHeight: 44,
+    minHeight: 40,
     gap: 6,
   },
 
   footerText: {
-    marginLeft: 5,
     color: UniLifeTheme.swatches.hex_64748b,
+    fontWeight: "500",
+  },
+
+  respuestaCard: {
+    backgroundColor: UniLifeTheme.swatches.hex_f1f5f9,
+    padding: 12,
+    borderRadius: 12,
+    marginBottom: 10,
+  },
+  respuestaSolucionCard: {
+    backgroundColor: "#dcfce7",
+    borderWidth: 1,
+    borderColor: "#86efac",
+  },
+  respuestaHeaderRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: 8,
+  },
+  respuestaAutor: {
+    fontWeight: "700",
+    color: UniLifeTheme.swatches.hex_334155,
+  },
+  solucionBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: "#bbf7d0",
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 10,
+  },
+  solucionBadgeText: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: "#15803d",
+  },
+  respuestaFooterRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginTop: 6,
+  },
+  marcarSolucionText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: UniLifeTheme.brand.primary,
   },
 });
