@@ -70,15 +70,15 @@ export default function PwaBanner({ loggedIn }: { loggedIn: boolean }) {
   if (!standalone && !dismissed.install) {
     if (install) {
       return (
-        <View style={[styles.installFloat, width >= 768 && styles.installFloatDesktop]}>
+        <View style={[styles.installFloat, width >= 768 ? styles.installFloatDesktop : [styles.installFloatCompact, { bottom: loggedIn ? 76 : 16 }]]}>
           <TouchableOpacity
-            style={styles.installAction}
+            style={[styles.installAction, width < 768 && styles.installActionCompact]}
             onPress={() => void install()}
             accessibilityRole="button"
             accessibilityLabel="Instalar UniLife"
           >
             <Ionicons name="download-outline" size={19} color={UniLifeTheme.swatches.hex_fff} />
-            <Text style={styles.installActionText}>Instalar UniLife</Text>
+            {width >= 768 && <Text style={styles.installActionText}>Instalar UniLife</Text>}
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.installClose}
@@ -187,6 +187,9 @@ const styles = StyleSheet.create({
     zIndex: 1000,
   },
   installFloatDesktop: { bottom: 92, right: 24 },
+  // En celular: sólo el ícono, para no tapar botones ni texto.
+  installFloatCompact: { right: 12, padding: 3, gap: 0, borderRadius: 26 },
+  installActionCompact: { width: 44, minHeight: 44, paddingHorizontal: 0, borderRadius: 22 },
   installAction: {
     minHeight: 44,
     flexDirection: "row",

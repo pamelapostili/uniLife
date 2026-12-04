@@ -53,6 +53,8 @@ export default function ResponsiveNavigation({ notificationCount = 0, chatCount 
   const desktop = Platform.OS === "web" && width >= UniLifeTheme.layout.tabletBreakpoint;
   const iconsOnly = desktop && width < UniLifeTheme.layout.tabletNavTextBreakpoint;
   const signedIn = !!user;
+  // En celulares angostos no caben "Iniciar sesión" y "Crear cuenta" juntos.
+  const narrow = width < 430;
   const [menu, setMenu] = useState<MenuName>(null);
   const current = useMemo(() => activeSection(pathname), [pathname]);
   const name = profile?.full_name?.trim() || user?.email?.split("@")[0] || "Estudiante";
@@ -172,8 +174,14 @@ export default function ResponsiveNavigation({ notificationCount = 0, chatCount 
               </>
             ) : (
               <>
-                <TouchableOpacity style={styles.loginButton} onPress={() => go("/login")} accessibilityRole="link"><Text style={[styles.loginText, { color: palette.primary }]}>Iniciar sesión</Text></TouchableOpacity>
-                <TouchableOpacity style={[styles.signupButton, { backgroundColor: palette.primary }]} onPress={() => router.push("/login?mode=signup")} accessibilityRole="link"><Text style={[styles.signupText, { color: palette.onPrimary }]}>Crear cuenta</Text></TouchableOpacity>
+                {narrow ? (
+                  <TouchableOpacity style={[styles.signupButton, { backgroundColor: palette.primary }]} onPress={() => go("/login")} accessibilityRole="link" accessibilityLabel="Iniciar sesión o crear cuenta"><Text style={[styles.signupText, { color: palette.onPrimary }]}>Entrar</Text></TouchableOpacity>
+                ) : (
+                  <>
+                    <TouchableOpacity style={styles.loginButton} onPress={() => go("/login")} accessibilityRole="link"><Text style={[styles.loginText, { color: palette.primary }]}>Iniciar sesión</Text></TouchableOpacity>
+                    <TouchableOpacity style={[styles.signupButton, { backgroundColor: palette.primary }]} onPress={() => router.push("/login?mode=signup")} accessibilityRole="link"><Text style={[styles.signupText, { color: palette.onPrimary }]}>Crear cuenta</Text></TouchableOpacity>
+                  </>
+                )}
               </>
             )}
           </View>
@@ -253,7 +261,7 @@ const styles = StyleSheet.create({
   topBarDesktop: { minHeight: 64 },
   topContent: { width: "100%", maxWidth: UniLifeTheme.layout.navigationMax, height: 56, paddingHorizontal: 16, alignSelf: "center", flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
   topContentDesktop: { height: 64, paddingHorizontal: 16 },
-  brand: { flexDirection: "row", alignItems: "center", flexShrink: 0 },
+  brand: { flexDirection: "row", alignItems: "center", flexShrink: 1, minWidth: 0 },
   logo: { width: 36, height: 36, borderRadius: UniLifeTheme.radius.small, alignItems: "center", justifyContent: "center", marginRight: 8 },
   brandName: { fontSize: 18, fontWeight: "800" },
   backButton: { width: 40, height: 44, alignItems: "center", justifyContent: "center", marginRight: 4 },

@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Link } from "expo-router";
 import { useState } from "react";
-import { Image, Linking, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Image, Linking, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from "react-native";
 import { UniLifeTheme } from "../constants/theme";
 import { useInstallPrompt } from "../lib/pwa";
 
@@ -16,6 +16,8 @@ const features = [
 
 export default function LandingScreen() {
   const install = useInstallPrompt();
+  const { width } = useWindowDimensions();
+  const narrow = width < 640;
   const [installMessage, setInstallMessage] = useState("");
 
   function scrollToSection(id: string) {
@@ -40,21 +42,21 @@ export default function LandingScreen() {
           <View style={styles.logo}><Ionicons name="school" size={20} color={GREEN} /></View>
           <Text style={styles.brandName}>UniLife</Text>
         </View>
-        <View style={styles.navLinks}>
+        {!narrow && <View style={styles.navLinks}>
           <TouchableOpacity onPress={() => scrollToSection("landing-features")} accessibilityRole="link"><Text style={styles.navLinkText}>Funciones</Text></TouchableOpacity>
           <TouchableOpacity onPress={() => scrollToSection("landing-how-it-works")} accessibilityRole="link"><Text style={styles.navLinkText}>Cómo funciona</Text></TouchableOpacity>
           <Link href="/login?mode=signup" asChild><TouchableOpacity style={styles.navStart}><Text style={styles.navSignupText}>Comenzar</Text></TouchableOpacity></Link>
-        </View>
+        </View>}
         <View style={styles.navActions}>
           <Link href="/login" asChild><TouchableOpacity style={styles.navLogin}><Text style={styles.navLoginText}>Iniciar sesión</Text></TouchableOpacity></Link>
-          <Link href="/login?mode=signup" asChild><TouchableOpacity style={styles.navSignup}><Text style={styles.navSignupText}>Crear cuenta</Text></TouchableOpacity></Link>
+          {!narrow && <Link href="/login?mode=signup" asChild><TouchableOpacity style={styles.navSignup}><Text style={styles.navSignupText}>Crear cuenta</Text></TouchableOpacity></Link>}
         </View>
       </View>
 
       <View style={styles.hero}>
         <View style={styles.heroCopy}>
           <Text style={styles.eyebrow}>TU VIDA UNIVERSITARIA, EN UN SOLO LUGAR</Text>
-          <Text style={styles.title}>La universidad se vive mejor{`\n`}<Text style={styles.titleAccent}>en comunidad.</Text></Text>
+          <Text style={[styles.title, narrow && styles.titleNarrow]}>La universidad se vive mejor{`\n`}<Text style={styles.titleAccent}>en comunidad.</Text></Text>
           <Text style={styles.intro}>Conecta con otros estudiantes, organiza tus clases y encuentra oportunidades para empezar tu camino profesional.</Text>
           <View style={styles.heroButtons}>
             <Link href="/login?mode=signup" asChild><TouchableOpacity style={styles.primaryButton}><Text style={styles.primaryText}>Comenzar gratis</Text><Ionicons name="arrow-forward" size={18} color={UniLifeTheme.swatches.hex_fff} /></TouchableOpacity></Link>
@@ -126,12 +128,13 @@ export default function LandingScreen() {
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: UniLifeTheme.light.background },
   content: { alignItems: "center", paddingBottom: 32 },
+  titleNarrow: { fontSize: 36, lineHeight: 42 },
   nav: { width: "100%", maxWidth: 1120, paddingHorizontal: 24, paddingVertical: 18, flexDirection: "row", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12 },
   brand: { flexDirection: "row", alignItems: "center", gap: 9 }, logo: { width: 36, height: 36, borderRadius: 11, backgroundColor: UniLifeTheme.swatches.hex_e1e9df, alignItems: "center", justifyContent: "center" }, brandName: { color: GREEN, fontSize: 20, fontWeight: "800" },
   navLinks: { flexDirection: "row", alignItems: "center", gap: 14, flexWrap: "wrap" }, navLinkText: { color: GREEN, fontWeight: "700", fontSize: 13 }, navStart: { backgroundColor: GREEN, borderRadius: 10, paddingVertical: 10, paddingHorizontal: 13 },
   navActions: { flexDirection: "row", alignItems: "center", gap: 10 }, navLogin: { paddingVertical: 10, paddingHorizontal: 13 }, navLoginText: { color: GREEN, fontWeight: "700" }, navSignup: { backgroundColor: GREEN, borderRadius: 10, paddingVertical: 11, paddingHorizontal: 16 }, navSignupText: { color: UniLifeTheme.brand.onPrimary, fontWeight: "700" },
   hero: { width: "100%", maxWidth: 1120, paddingHorizontal: 24, paddingTop: 38, paddingBottom: 68, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 40, flexWrap: "wrap" },
-  heroCopy: { flex: 1, minWidth: 300, maxWidth: 570 }, eyebrow: { color: UniLifeTheme.brand.secondary, fontSize: 12, letterSpacing: 1.5, fontWeight: "800", marginBottom: 17 }, title: { color: UniLifeTheme.light.text, fontSize: 48, lineHeight: 55, fontWeight: "800" }, titleAccent: { color: UniLifeTheme.brand.secondary }, intro: { color: UniLifeTheme.light.textMuted, fontSize: 17, lineHeight: 27, marginTop: 19, maxWidth: 525 },
+  heroCopy: { flex: 1, minWidth: 260, maxWidth: 570 }, eyebrow: { color: UniLifeTheme.brand.secondary, fontSize: 12, letterSpacing: 1.5, fontWeight: "800", marginBottom: 17 }, title: { color: UniLifeTheme.light.text, fontSize: 48, lineHeight: 55, fontWeight: "800" }, titleAccent: { color: UniLifeTheme.brand.secondary }, intro: { color: UniLifeTheme.light.textMuted, fontSize: 17, lineHeight: 27, marginTop: 19, maxWidth: 525 },
   heroButtons: { flexDirection: "row", flexWrap: "wrap", gap: 11, marginTop: 26 }, primaryButton: { backgroundColor: GREEN, borderRadius: 11, paddingVertical: 14, paddingHorizontal: 18, flexDirection: "row", alignItems: "center", gap: 10 }, primaryText: { color: UniLifeTheme.brand.onPrimary, fontWeight: "800" }, secondaryButton: { backgroundColor: UniLifeTheme.light.surface, borderColor: UniLifeTheme.swatches.hex_dce4db, borderWidth: 1, borderRadius: 11, paddingVertical: 13, paddingHorizontal: 16, flexDirection: "row", alignItems: "center", gap: 8 }, secondaryText: { color: GREEN, fontWeight: "700" }, demoNote: { color: UniLifeTheme.swatches.hex_818b81, fontSize: 12, marginTop: 12 },
   heroCard: { width: 405, maxWidth: "100%", backgroundColor: UniLifeTheme.light.surface, borderRadius: 20, padding: 16, borderWidth: 1, borderColor: UniLifeTheme.swatches.hex_e8ebe5, shadowColor: UniLifeTheme.swatches.hex_15251a, shadowOpacity: 0.09, shadowRadius: 22, shadowOffset: { width: 0, height: 10 }, elevation: 4 }, cardTop: { flexDirection: "row", alignItems: "center", gap: 11, marginBottom: 14 }, avatar: { width: 48, height: 48, borderRadius: 15, backgroundColor: UniLifeTheme.swatches.hex_e6eee4, alignItems: "center", justifyContent: "center" }, cardTitle: { color: UniLifeTheme.swatches.hex_26382c, fontWeight: "800", fontSize: 15 }, cardSub: { color: UniLifeTheme.swatches.hex_758078, fontSize: 12, marginTop: 4 }, preview: { width: "100%", height: 205, borderRadius: 12, backgroundColor: UniLifeTheme.swatches.hex_edf0e9 }, cardFooter: { flexDirection: "row", gap: 8, alignItems: "center", marginTop: 13 }, cardFooterText: { color: UniLifeTheme.swatches.hex_667267, fontSize: 12, flex: 1 },
   section: { width: "100%", backgroundColor: UniLifeTheme.light.surface, paddingVertical: 56, paddingHorizontal: 24, alignItems: "center" }, sectionEyebrow: { color: UniLifeTheme.swatches.hex_6c826e, fontSize: 12, letterSpacing: 1.3, fontWeight: "800", textAlign: "center" }, sectionTitle: { color: UniLifeTheme.swatches.hex_1d2e23, fontSize: 28, lineHeight: 35, fontWeight: "800", textAlign: "center", maxWidth: 650, marginTop: 10 }, features: { width: "100%", maxWidth: 1050, flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 16, marginTop: 30 }, feature: { flexGrow: 1, flexBasis: 245, maxWidth: 330, padding: 22, borderRadius: 16, backgroundColor: UniLifeTheme.swatches.hex_f7f8f4, borderWidth: 1, borderColor: UniLifeTheme.swatches.hex_edf0e9 }, featureIcon: { width: 44, height: 44, borderRadius: 13, backgroundColor: UniLifeTheme.swatches.hex_e5ede2, alignItems: "center", justifyContent: "center", marginBottom: 15 }, featureTitle: { color: UniLifeTheme.swatches.hex_26382c, fontSize: 16, fontWeight: "800" }, featureBody: { color: UniLifeTheme.swatches.hex_68756b, fontSize: 14, lineHeight: 21, marginTop: 8 },

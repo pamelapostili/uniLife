@@ -165,7 +165,7 @@ function AppTabs() {
         headerShown: !OWN_HEADER_ROUTES.has(route.name),
         headerStyle: { height: Platform.OS === "web" && width >= UniLifeTheme.layout.tabletBreakpoint ? 100 : undefined },
         header: ({ route }) => <ResponsiveNavigation back={BACK_ROUTES.has(route.name)} notificationCount={pendingCount} chatCount={chatCount} />,
-        sceneStyle: { flex: 1, width: shellWidth, alignSelf: "center", paddingHorizontal: width < UniLifeTheme.layout.tabletBreakpoint ? UniLifeTheme.space.x2 : UniLifeTheme.space.x6, paddingBottom: Platform.OS === "web" && width >= UniLifeTheme.layout.tabletBreakpoint ? 0 : 64 + insets.bottom, backgroundColor: pageBackground },
+        sceneStyle: { flex: 1, width: shellWidth, alignSelf: "center", paddingHorizontal: width < UniLifeTheme.layout.tabletBreakpoint ? UniLifeTheme.space.x2 : UniLifeTheme.space.x6, paddingBottom: (Platform.OS === "web" && width >= UniLifeTheme.layout.tabletBreakpoint) || !user ? 0 : 64 + insets.bottom, backgroundColor: pageBackground },
         tabBar: () => null,
         tabBarActiveTintColor: UniLifeTheme.brand.primary,
         tabBarStyle: { display: "none" },
