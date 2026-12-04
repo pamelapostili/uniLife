@@ -44,7 +44,7 @@ export default function PageFooter({ compact = false }: { compact?: boolean }) {
 const styles = StyleSheet.create({
   footer: { width: "100%", maxWidth: UniLifeTheme.layout.navigationMax, alignSelf: "center", marginTop: 32, paddingHorizontal: UniLifeTheme.space.x6, paddingVertical: UniLifeTheme.space.x6, backgroundColor: UniLifeTheme.light.text, flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 12 },
   footerCompact: { marginTop: 12, paddingVertical: UniLifeTheme.space.x4 },
-  links: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: UniLifeTheme.space.x3 },
+  links: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: UniLifeTheme.space.x3, flexShrink: 1, minWidth: 0, maxWidth: "100%" },
   linkButton: { minHeight: UniLifeTheme.layout.touchTarget, justifyContent: "center", paddingHorizontal: 4 },
   installButton: { minHeight: UniLifeTheme.layout.touchTarget, flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 4 },
   link: { color: UniLifeTheme.brand.onPrimary, fontSize: 12, fontWeight: "600" },

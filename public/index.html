@@ -40,6 +40,10 @@
         height: 100%;
         flex: 1;
       }
+      /* En celulares, 100% puede medir más que lo visible (barras del navegador) y cortar lo de abajo. */
+      @supports (height: 100dvh) {
+        html, body, #root { height: 100dvh; }
+      }
     </style>
 
     <script>

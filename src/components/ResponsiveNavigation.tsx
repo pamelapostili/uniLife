@@ -283,7 +283,8 @@ const styles = StyleSheet.create({
   breadcrumbPart: { flexDirection: "row", alignItems: "center", gap: 8 },
   breadcrumbLink: { fontSize: 13, fontWeight: "600" },
   breadcrumbCurrent: { fontSize: 13, fontWeight: "700" },
-  mobileBar: { position: "absolute", left: 0, right: 0, bottom: 0, paddingTop: 0, paddingHorizontal: 5, borderTopWidth: 1, flexDirection: "row", alignItems: "center", justifyContent: "space-around", zIndex: 30 },
+  // En web va fija al fondo de la ventana (con "absolute" quedaba pegada al encabezado, arriba).
+  mobileBar: { position: "absolute", left: 0, right: 0, bottom: 0, paddingTop: 0, paddingHorizontal: 5, borderTopWidth: 1, flexDirection: "row", alignItems: "center", justifyContent: "space-around", zIndex: 30, ...Platform.select({ web: { position: "fixed" as any } }) },
   mobileTab: { flex: 1, minWidth: 0, minHeight: 64, alignItems: "center", justifyContent: "center", gap: 1 },
   mobileIconWrap: { width: 58, height: 34, borderRadius: UniLifeTheme.radius.pill, alignItems: "center", justifyContent: "center", position: "relative" },
   chatBadge: { top: -2, right: 6 },
