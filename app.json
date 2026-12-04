@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "UniLife",
-    "slug": "UniLife",
+    "slug": "unilife",
     "scheme": "unilife",
     "web": {
       "output": "single"
@@ -10,10 +10,16 @@
       "baseUrl": "/uniLife-aparte"
     },
     "extra": {
-      "apiUrl": "http://192.168.1.100/unilife-api"
+      "apiUrl": "http://192.168.1.100/unilife-api",
+      "router": {},
+      "eas": {
+        "projectId": "ed026e6f-30bd-4937-a7e9-71869339ade2"
+      }
     },
     "android": {
-      "package": "com.anonymous.UniLife"
+      "package": "com.utpuebla.unilife",
+      "versionCode": 1,
+      "usesCleartextTraffic": true
     },
     "plugins": [
       "expo-image",
@@ -29,6 +35,16 @@
         }
       ],
       "expo-video"
-    ]
+    ],
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/ed026e6f-30bd-4937-a7e9-71869339ade2"
+    },
+    "ios": {}
   }
 }
