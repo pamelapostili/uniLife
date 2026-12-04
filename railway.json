@@ -1,23 +1,10 @@
 {
   "$schema": "https://railway.app/railway.schema.json",
   "build": {
-    "builder": "NIXPACKS",
-    "buildCommand": "npm run build",
-    "nixpacksPlan": {
-      "providers": [
-        "node"
-      ],
-      "phases": {
-        "setup": {
-          "nixPkgs": [
-            "nodejs_22"
-          ]
-        }
-      }
-    }
+    "builder": "RAILPACK",
+    "buildCommand": "npm run build"
   },
   "deploy": {
-    "startCommand": "npx --yes serve -s dist -l $PORT",
     "restartPolicyType": "ON_FAILURE"
   }
 }
