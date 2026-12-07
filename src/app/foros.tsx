@@ -76,7 +76,9 @@ function tiempoRelativo(value: string) {
 
 // Formatea el correo institucional para mostrar un nombre limpio en lugar del correo completo
 function formatearAutor(autor?: string, esAnonimo?: boolean) {
-  if (esAnonimo) return "Estudiante Anónimo • UTP";
+  if (esAnonimo || autor === "Estudiante Anónimo") {
+    return "Estudiante Anónimo • UTP";
+  }
   if (!autor) return "Estudiante";
   if (autor.includes("@")) {
     const alias = autor.split("@")[0];
@@ -129,6 +131,14 @@ export default function ForosScreen() {
     "",
     "",
   ]);
+
+  // Estados de UniBot IA
+  const [resumenesIA, setResumenesIA] = useState<Record<string, string>>({});
+  const [cargandoIAId, setCargandoIAId] = useState<string | null>(null);
+  const [alertaIA, setAlertaIA] = useState<string | null>(null);
+  const [mensajeOptimizacionIA, setMensajeOptimizacionIA] = useState<
+    string | null
+  >(null);
 
   const [modalVisible, setModalVisible] = useState(false);
   const [modoEdicion, setModoEdicion] = useState(false);
@@ -261,6 +271,179 @@ export default function ForosScreen() {
       .slice(0, 3);
   }, [foros]);
 
+  // --- FUNCIONES DE UNIBOT IA ---
+
+  // 1. Detector en tiempo real de temas repetidos y datos sensibles
+  const analizarBorradorIA = (texto: string) => {
+    setTitulo(texto);
+    const limpio = texto.trim();
+    if (limpio.length < 4) {
+      setAlertaIA(null);
+      return;
+    }
+
+    const similar = foros.find(
+      (f) =>
+        f.id !== foroEditando?.id &&
+        f.titulo?.toLowerCase().includes(limpio.toLowerCase()),
+    );
+
+    if (similar) {
+      setAlertaIA(
+        `🤖 UniBot IA: Ya existe un foro activo parecido: "${similar.titulo}"`,
+      );
+    } else if (/\b\d{10}\b/.test(limpio)) {
+      setAlertaIA(
+        "⚠️ Guardia IA: Detectamos un número de 10 dígitos. Evita publicar teléfonos si vas en modo anónimo.",
+      );
+    } else {
+      setAlertaIA(null);
+    }
+  };
+
+  // 2. Redactor y auto-etiquetador inteligente de campus
+  const optimizarTextoConIA = () => {
+    const base = (descripcion || titulo).trim();
+    if (!base) {
+      setMensajeOptimizacionIA(
+        "✍️ Escribe al menos una idea breve en título o descripción para mejorarla con IA.",
+      );
+      return;
+    }
+
+    const lower = base.toLowerCase();
+    const cambiosDetectados: string[] = [];
+
+    // Detectar lugar en el campus
+    const mapaLugares: { palabras: string[]; destino: string }[] = [
+      { palabras: ["biblioteca", "biblio"], destino: "Biblioteca Central" },
+      {
+        palabras: ["cafetería", "cafeteria", "cafe", "comer"],
+        destino: "Cafetería Principal",
+      },
+      {
+        palabras: ["k5", "ti", "laboratorio", "sistemas"],
+        destino: "Edificio K5 (TI)",
+      },
+      { palabras: ["explanada", "plaza"], destino: "Explanada / Plaza" },
+      {
+        palabras: ["cancha", "fut", "basquet", "deporte"],
+        destino: "Canchas Deportivas",
+      },
+      { palabras: ["auditorio", "conferencia"], destino: "Auditorio" },
+    ];
+
+    const matchLugar = mapaLugares.find((item) =>
+      item.palabras.some((p) => lower.includes(p)),
+    );
+    if (matchLugar) {
+      setUbicacionNueva(matchLugar.destino);
+      cambiosDetectados.push(`📍 ${matchLugar.destino}`);
+    }
+
+    // Detectar categoría
+    if (
+      lower.includes("posada") ||
+      lower.includes("fiesta") ||
+      lower.includes("evento") ||
+      lower.includes("torneo")
+    ) {
+      setCategoriaNueva("Eventos");
+      cambiosDetectados.push("🏷️ Eventos");
+    } else if (
+      lower.includes("equipo") ||
+      lower.includes("reunión") ||
+      lower.includes("reunion") ||
+      lower.includes("proyecto")
+    ) {
+      setCategoriaNueva("Reuniones");
+      cambiosDetectados.push("🏷️ Reuniones");
+    } else if (
+      lower.includes("ayuda") ||
+      lower.includes("preste") ||
+      lower.includes("urgente") ||
+      lower.includes("cargador")
+    ) {
+      setCategoriaNueva("Ayuda");
+      cambiosDetectados.push("🏷️ Ayuda");
+    } else if (lower.includes("?")) {
+      setCategoriaNueva("Preguntas");
+      cambiosDetectados.push("🏷️ Preguntas");
+    }
+
+    // Pulir redacción y autocompletar título si falta
+    const capitalizado = base.charAt(0).toUpperCase() + base.slice(1);
+    if (!titulo.trim()) {
+      const tituloSugerido =
+        capitalizado.length > 44
+          ? `${capitalizado.slice(0, 44).trim()}...`
+          : capitalizado;
+      setTitulo(tituloSugerido);
+    }
+
+    const textoPulido = `${capitalizado}${capitalizado.endsWith(".") || capitalizado.endsWith("?") ? "" : "."}\n\n📌 ¿Alguien del campus disponible para apoyar o sumarse?`;
+    setDescripcion(textoPulido);
+
+    setMensajeOptimizacionIA(
+      cambiosDetectados.length > 0
+        ? `✨ IA aplicó: ${cambiosDetectados.join(" • ")}`
+        : "✨ Redacción mejorada y estructurada por UniBot IA.",
+    );
+  };
+
+  // 3. Resumidor automático del hilo de respuestas
+  const generarResumenIA = (
+    foroId: string,
+    tituloForo: string,
+    listaRespuestas: any[],
+  ) => {
+    const key = String(foroId);
+    setCargandoIAId(key);
+
+    setTimeout(() => {
+      if (!listaRespuestas || listaRespuestas.length === 0) {
+        setResumenesIA((prev) => ({
+          ...prev,
+          [key]:
+            "🤖 UniBot IA: Este hilo aún no tiene respuestas. ¡Sé el primero en aportar!",
+        }));
+        setCargandoIAId(null);
+        return;
+      }
+
+      const solucion = listaRespuestas.find((r) => r.es_solucion);
+      const total = listaRespuestas.length;
+      const todoElTexto = listaRespuestas.map((r) => r.mensaje || "").join(" ");
+
+      const mencionaHora = todoElTexto.match(
+        /\b([0-1]?[0-9]|2[0-3]):[0-5][0-9]\b|\b\d{1,2}\s?(am|pm|hrs)\b/i,
+      )?.[0];
+      const mencionaLugar = [
+        "Biblioteca",
+        "Cafetería",
+        "K5",
+        "Canchas",
+        "Explanada",
+        "Auditorio",
+      ].find((l) => todoElTexto.toLowerCase().includes(l.toLowerCase()));
+
+      const resumen = [
+        `📊 Análisis IA de ${total} respuesta${total > 1 ? "s" : ""} en "${tituloForo}":`,
+        solucion
+          ? `✅ Solución verificada: "${solucion.mensaje.slice(0, 95)}${solucion.mensaje.length > 95 ? "..." : ""}"`
+          : `💬 Aporte principal: "${listaRespuestas[0].mensaje.slice(0, 95)}${listaRespuestas[0].mensaje.length > 95 ? "..." : ""}"`,
+        mencionaLugar || mencionaHora
+          ? `📍 Datos clave detectados: ${[mencionaLugar, mencionaHora].filter(Boolean).join(" • ")}`
+          : "💡 Tip IA: Marca la mejor respuesta como solución para destacarla arriba.",
+      ].join("\n");
+
+      setResumenesIA((prev) => ({ ...prev, [key]: resumen }));
+      setCargandoIAId(null);
+    }, 450);
+  };
+
+  // --- FIN FUNCIONES IA ---
+
   function toggleInteresFiltro(interes: string) {
     setInteresesFiltro((prev) =>
       prev.includes(interes)
@@ -322,6 +505,8 @@ export default function ForosScreen() {
     setCategoriaNueva(foro.categoria);
     setUbicacionNueva(foro.ubicacion_campus || "Sin ubicación");
     setEsAnonimoNuevo(Boolean(foro.es_anonimo));
+    setAlertaIA(null);
+    setMensajeOptimizacionIA(null);
 
     if (
       Array.isArray(foro.encuesta_opciones) &&
@@ -381,7 +566,6 @@ export default function ForosScreen() {
 
     const nuevoEstado = !respuesta.es_solucion;
 
-    // Actualizar en estado local inmediato para respuesta instantánea
     setRespuestas((prev) =>
       prev.map((r) => ({
         ...r,
@@ -389,7 +573,6 @@ export default function ForosScreen() {
       })),
     );
 
-    // Intentar guardar en Supabase si la columna existe
     const { error } = await supabase
       .from("respuestas")
       .update({ es_solucion: nuevoEstado })
@@ -482,7 +665,7 @@ export default function ForosScreen() {
 
   const votarEnEncuesta = async (foro: any, opcionId: string) => {
     const foroKey = String(foro.id);
-    if (votosEncuestaUsuario[foroKey]) return; // Ya votó en esta sesión
+    if (votosEncuestaUsuario[foroKey]) return;
 
     const opcionesActuales: OpcionEncuesta[] = Array.isArray(
       foro.encuesta_opciones,
@@ -524,7 +707,12 @@ export default function ForosScreen() {
   const actualizarForo = async () => {
     if (!foroEditando) return;
 
+    const autorFinal = esAnonimoNuevo
+      ? "Estudiante Anónimo"
+      : user?.email || foroEditando.autor;
+
     const payloadActualizado: any = {
+      autor: autorFinal,
       titulo: titulo.trim(),
       descripcion: descripcion.trim(),
       categoria: categoriaNueva,
@@ -539,11 +727,11 @@ export default function ForosScreen() {
       .update(payloadActualizado)
       .eq("id", foroEditando.id);
 
-    // Respaldo por si aún no se agregan las columnas nuevas en Supabase
     if (error && error.message?.includes("column")) {
       const fallback = await supabase
         .from("foros")
         .update({
+          autor: autorFinal,
           titulo: titulo.trim(),
           descripcion: descripcion.trim(),
           categoria: categoriaNueva,
@@ -575,6 +763,8 @@ export default function ForosScreen() {
     setEsAnonimoNuevo(false);
     setUsarEncuesta(false);
     setOpcionesEncuestaInput(["", ""]);
+    setAlertaIA(null);
+    setMensajeOptimizacionIA(null);
   };
 
   const crearForo = async () => {
@@ -589,9 +779,10 @@ export default function ForosScreen() {
     }
 
     const encuestaPayload = construirEncuestaPayload();
+    const autorFinal = esAnonimoNuevo ? "Estudiante Anónimo" : user.email;
 
     const nuevoForo: any = {
-      autor: user.email,
+      autor: autorFinal,
       user_id: user.id,
       titulo: titulo.trim(),
       descripcion: descripcion.trim(),
@@ -606,10 +797,9 @@ export default function ForosScreen() {
 
     let { error } = await supabase.from("foros").insert(nuevoForo);
 
-    // Si las columnas extra aún no existen en Supabase, guarda los campos base sin romper el flujo
     if (error && error.message?.includes("column")) {
       const fallback = await supabase.from("foros").insert({
-        autor: user.email,
+        autor: autorFinal,
         user_id: user.id,
         titulo: titulo.trim(),
         descripcion: descripcion.trim(),
@@ -660,7 +850,8 @@ export default function ForosScreen() {
   });
 
   const renderPost = ({ item }: any) => {
-    const esAnonimo = Boolean(item.es_anonimo);
+    const esAnonimo =
+      Boolean(item.es_anonimo) || item.autor === "Estudiante Anónimo";
     const opcionesEncuesta: OpcionEncuesta[] = Array.isArray(
       item.encuesta_opciones,
     )
@@ -1179,7 +1370,7 @@ export default function ForosScreen() {
             }
           />
 
-          {/* MODAL CREAR / EDITAR FORO INNOVADOR */}
+          {/* MODAL CREAR / EDITAR FORO CON UNIBOT IA */}
           <Modal
             visible={modalVisible}
             animationType="fade"
@@ -1199,9 +1390,15 @@ export default function ForosScreen() {
                   <TextInput
                     placeholder="Título del tema o pregunta"
                     value={titulo}
-                    onChangeText={setTitulo}
+                    onChangeText={analizarBorradorIA}
                     style={styles.modalInput}
                   />
+
+                  {alertaIA && (
+                    <View style={styles.alertaIABox}>
+                      <Text style={styles.alertaIAText}>{alertaIA}</Text>
+                    </View>
+                  )}
 
                   <TextInput
                     placeholder="Comparte detalles, dudas o punto de encuentro..."
@@ -1210,6 +1407,25 @@ export default function ForosScreen() {
                     multiline
                     style={styles.modalDescription}
                   />
+
+                  {/* Asistente UniBot IA para mejorar redacción y etiquetar */}
+                  <View style={styles.iaToolbar}>
+                    <TouchableOpacity
+                      onPress={optimizarTextoConIA}
+                      style={styles.iaMagicBtn}
+                    >
+                      <Ionicons name="sparkles" size={15} color="#4f46e5" />
+                      <Text style={styles.iaMagicBtnText}>
+                        Mejorar redacción y etiquetar con IA
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+
+                  {mensajeOptimizacionIA && (
+                    <Text style={styles.iaFeedbackText}>
+                      {mensajeOptimizacionIA}
+                    </Text>
+                  )}
 
                   <Text style={styles.categoriaTitulo}>Categoría</Text>
                   <View style={styles.categoriaSelector}>
@@ -1380,7 +1596,7 @@ export default function ForosScreen() {
             </Pressable>
           </Modal>
 
-          {/* MODAL RESPUESTAS CON SOLUCIÓN VERIFICADA */}
+          {/* MODAL RESPUESTAS CON UNIBOT IA + SOLUCIÓN VERIFICADA */}
           <Modal
             visible={modalRespuestas}
             animationType="slide"
@@ -1391,10 +1607,41 @@ export default function ForosScreen() {
               <View style={styles.modalContainer}>
                 <Text style={styles.modalTitle}>Respuestas</Text>
 
+                {/* Botón y tarjeta de Resumen IA del hilo */}
+                {foroSeleccionado && (
+                  <View style={{ marginBottom: 10 }}>
+                    <TouchableOpacity
+                      onPress={() =>
+                        generarResumenIA(
+                          foroSeleccionado.id,
+                          foroSeleccionado.titulo,
+                          respuestas,
+                        )
+                      }
+                      style={styles.iaResumenBtn}
+                    >
+                      <Ionicons name="sparkles" size={14} color="#4f46e5" />
+                      <Text style={styles.iaResumenBtnText}>
+                        {cargandoIAId === String(foroSeleccionado.id)
+                          ? "Analizando hilo con IA..."
+                          : "Resumir hilo con IA"}
+                      </Text>
+                    </TouchableOpacity>
+
+                    {resumenesIA[String(foroSeleccionado.id)] && (
+                      <View style={styles.iaResumenCard}>
+                        <Text style={styles.iaResumenCardText}>
+                          {resumenesIA[String(foroSeleccionado.id)]}
+                        </Text>
+                      </View>
+                    )}
+                  </View>
+                )}
+
                 <FlatList
                   data={respuestas}
                   keyExtractor={(item) => item.id.toString()}
-                  style={{ maxHeight: 280, marginBottom: 12 }}
+                  style={{ maxHeight: 260, marginBottom: 12 }}
                   renderItem={({ item }) => (
                     <View
                       style={[
@@ -1433,7 +1680,6 @@ export default function ForosScreen() {
                           {new Date(item.creado).toLocaleDateString()}
                         </Text>
 
-                        {/* Solo el autor del foro puede marcar la mejor respuesta */}
                         {foroSeleccionado?.user_id === user?.id && (
                           <TouchableOpacity
                             onPress={() => marcarSolucion(item)}
@@ -1652,7 +1898,21 @@ const styles = StyleSheet.create({
     borderColor: UniLifeTheme.swatches.hex_e2e8f0,
     borderRadius: 10,
     padding: 12,
-    marginBottom: 12,
+    marginBottom: 10,
+  },
+
+  alertaIABox: {
+    backgroundColor: "#fef3c7",
+    borderWidth: 1,
+    borderColor: "#f59e0b",
+    borderRadius: 10,
+    padding: 9,
+    marginBottom: 10,
+  },
+  alertaIAText: {
+    color: "#92400e",
+    fontSize: 12,
+    fontWeight: "600",
   },
 
   modalDescription: {
@@ -1662,6 +1922,65 @@ const styles = StyleSheet.create({
     padding: 12,
     height: 85,
     textAlignVertical: "top",
+  },
+
+  iaToolbar: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: 8,
+  },
+  iaMagicBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: "#eef2ff",
+    borderWidth: 1,
+    borderColor: "#818cf8",
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 20,
+  },
+  iaMagicBtnText: {
+    color: "#4f46e5",
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  iaFeedbackText: {
+    marginTop: 6,
+    fontSize: 12,
+    color: "#4338ca",
+    fontWeight: "600",
+  },
+
+  iaResumenBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "flex-start",
+    gap: 6,
+    backgroundColor: "#eef2ff",
+    borderWidth: 1,
+    borderColor: "#818cf8",
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 16,
+  },
+  iaResumenBtnText: {
+    color: "#4f46e5",
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  iaResumenCard: {
+    marginTop: 8,
+    backgroundColor: "#eef2ff",
+    borderLeftWidth: 3,
+    borderLeftColor: "#4f46e5",
+    padding: 10,
+    borderRadius: 10,
+  },
+  iaResumenCardText: {
+    color: "#312e81",
+    fontSize: 12,
+    lineHeight: 18,
   },
 
   categoriaTitulo: {
